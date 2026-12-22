@@ -74,7 +74,7 @@ function classifyQuery(input) {
   const doi = parsed.raw.match(DOI_PATTERN)?.[0] || parsed.filters.doi?.[0] || null;
   const arxiv = parsed.raw.match(ARXIV_PATTERN)?.[1] || null;
   const isUrl = /^https?:\/\//i.test(parsed.terms);
-  let bibcode = parsed.filters.bibcode?.[0] || null;
+  let bibcode = parsed.filters.bibcode?.[0] || (/^\d{4}[a-z.][a-z0-9.&]{13}[a-z]$/i.test(parsed.terms) ? parsed.terms : null);
   if (isUrl) {
     try {
       const url = new URL(parsed.terms);
@@ -85,7 +85,7 @@ function classifyQuery(input) {
   const exactFilter = Boolean((parsed.filters.title && !parsed.terms) || parsed.filters.doi || parsed.filters.bibcode);
   const quotedTitle = /^"[^\"]+"$/.test(parsed.terms);
   let intent = 'keywords';
-  if (doi || arxiv || isUrl || exactFilter || quotedTitle) intent = 'specific';
+  if (doi || arxiv || bibcode || isUrl || exactFilter || quotedTitle) intent = 'specific';
   else if (QUESTION_WORDS.test(parsed.terms) || /\?$/.test(parsed.terms)) intent = 'research-question';
   return { ...parsed, intent, doi, arxiv, bibcode, isUrl };
 }
@@ -95,9 +95,11 @@ function arxivIdFromValue(value) {
   return match ? match[1].replace(/v\d+$/i, '') : null;
 }
 
-function usefulTerms(value, maximum = 8) {
+function usefulTerms(value, maximum = 24) {
   const stop = new Set(['a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'do', 'does', 'for', 'from', 'how', 'in', 'is', 'of', 'on', 'or', 'papers', 'research', 'that', 'the', 'these', 'to', 'using', 'what', 'when', 'where', 'which', 'with']);
-  return String(value || '').toLowerCase().match(/[a-z0-9][a-z0-9+.-]{2,}/g)?.filter(term => !stop.has(term)).slice(0, maximum) || [];
+  for (const word of ['use', 'can', 'could', 'search', 'find', 'show', 'looking', 'interested', 'test', 'about']) stop.add(word);
+  const terms = String(value || '').toLowerCase().match(/[a-z0-9][a-z0-9+.-]{2,}/g) || [];
+  return [...new Set(terms.filter(term => !stop.has(term)))].slice(0, maximum);
 }
 
 function buildArxivQuery(classified) {
@@ -143,6 +145,24 @@ function buildAdsQuery(classified, includeTerms = true) {
   const to = year || filters.to?.[0];
   if (/^\d{4}$/.test(from || '') || /^\d{4}$/.test(to || '')) clauses.push(`year:[${from || '*'} TO ${to || '*'}]`);
   return clauses.join(' AND ') || (includeTerms ? 'full:"pulsar"' : '');
+}
+
+function scientificQueries(plan) {
+  const searches = plan.queries.map(groups => groups.map(terms => {
+    const alternatives = terms.map(term => `abs:"${escapeQueryValue(term)}"`);
+    return alternatives.length === 1 ? alternatives[0] : `(${alternatives.join(' OR ')})`;
+  }).join(' AND '));
+  if (plan.type === 'reviews') searches.unshift(`reviews(abs:"${escapeQueryValue(plan.phrase)}")`);
+  return searches;
+}
+
+// Take one rank at a time so a broad first query cannot exhaust the screening budget.
+function mergeSearches(searches) {
+  const merged = [];
+  for (let i = 0; i < MAX_RESULTS; i++) {
+    for (const search of searches) if (search.results[i]) merged.push(search.results[i]);
+  }
+  return deduplicate(merged).slice(0, 120);
 }
 
 function resultId(result) {
@@ -246,10 +266,7 @@ class SourceDiscoveryService {
     const key = terms.trim();
     const existing = this.searchPlans.get(key);
     if (existing && existing.expires > this.now()) return existing.promise;
-    const promise = Promise.resolve().then(() => this.paperRanking.plan(terms)).then(plan => {
-      if (!plan || !['reviews', 'research'].includes(plan.type) || typeof plan.phrase !== 'string' || !/^[\p{L}\p{N} +.\-/]{2,100}$/u.test(plan.phrase.trim())) throw new Error('Invalid search plan');
-      return { type: plan.type, phrase: plan.phrase.trim() };
-    });
+    const promise = Promise.resolve().then(() => this.paperRanking.plan(terms));
     const entry = { promise, expires: this.now() + 30 * 60 * 1000 };
     this.searchPlans.set(key, entry);
     if (this.searchPlans.size > 100) this.searchPlans.delete(this.searchPlans.keys().next().value);
@@ -438,22 +455,35 @@ class SourceDiscoveryService {
     const searchWarnings = [];
     let route = query.intent === 'research-question' ? 'research' : query.intent === 'specific' ? 'specific' : 'keywords';
     let searchQuery = query;
-    if (route === 'research' && typeof this.paperRanking?.plan === 'function') {
+    let plan;
+    if (query.terms && route !== 'specific' && typeof this.paperRanking?.plan === 'function') {
+      route = 'research';
+      searchQuery = { ...query, intent: 'research-question' };
       try {
-        const plan = await this.questionPlan(query.terms);
+        plan = await this.questionPlan(query.terms);
         route = plan.type;
-        searchQuery = { ...query, terms: plan.phrase.trim() };
+        searchQuery.terms = plan.phrase;
       } catch { searchWarnings.push('AI search selection was unavailable; the standard question search was used.'); }
     }
+    signal?.throwIfAborted();
     const questionRoute = route === 'research' || route === 'reviews';
-    const rerank = route === 'research' && this.paperRanking;
+    const rerank = questionRoute && typeof this.paperRanking?.rank === 'function';
     const candidateRows = rerank || (questionRoute && sort !== 'default') ? MAX_RESULTS : rows;
     if ((!sourceFilter || ['scix', 'ads', 'nasa-ads'].includes(sourceFilter)) && this.adsToken) {
-      const base = route === 'reviews' ? `reviews(abs:"${escapeQueryValue(searchQuery.terms)}")` : buildAdsQuery(searchQuery);
-      const userFilters = route === 'reviews' ? [buildAdsQuery(query, false), ...clauses.slice(1)].filter(Boolean) : clauses.slice(1);
-      const params = new URLSearchParams({ q: [base, ...userFilters].join(' AND '), fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count', rows: String(candidateRows), sort: questionRoute ? sorts.default : sorts[sort] });
-      settled.push(await this.fetchAdsSearch(params, { signal, retryTimeoutMs: 25000 })
-        .then(JSON.parse).then(parseAdsResponse).then(results => ({ source: 'NASA ADS', results })).catch(error => ({ source: 'NASA ADS', results: [], error: error.message })));
+      const bases = plan ? scientificQueries(plan) : [buildAdsQuery(searchQuery)];
+      const userFilters = [plan && buildAdsQuery(query, false), ...clauses.slice(1)].filter(Boolean);
+      for (const base of bases) {
+        signal?.throwIfAborted();
+        const params = new URLSearchParams({ q: [base, ...userFilters].join(' AND '), fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count', rows: String(candidateRows), sort: questionRoute ? sorts.default : sorts[sort] });
+        try {
+          const response = await this.fetchAdsSearch(params, { signal, retryTimeoutMs: 25000 });
+          settled.push({ source: 'NASA ADS', results: parseAdsResponse(JSON.parse(response)) });
+        } catch (error) {
+          signal?.throwIfAborted();
+          settled.push({ source: 'NASA ADS', results: [], error: error.message });
+          if (error.status !== 400) break;
+        }
+      }
     }
     signal?.throwIfAborted();
     if (!requiresAds && (sourceFilter === 'arxiv' || (!sourceFilter && !settled.some(item => item.results.length)))) {
@@ -465,14 +495,19 @@ class SourceDiscoveryService {
     }
     signal?.throwIfAborted();
     const warnings = [...searchWarnings, ...settled.filter(item => item.error).map(item => `${item.source}: ${item.error}`)];
-    let candidates = deduplicate(settled.flatMap(item => item.results));
+    let candidates = mergeSearches(settled);
     let ranking = 'provider';
-    if (rerank && candidates.length > 1) {
+    if (rerank && candidates.length) {
       try {
-        candidates = await this.paperRanking.rank(query.terms, candidates);
+        candidates = await this.paperRanking.rank(query.terms, candidates, { plan, signal, warnings });
         ranking = 'ai';
       } catch {
-        warnings.push('AI relevance ranking was unavailable; results use the search order.');
+        if (plan) {
+          candidates = [];
+          warnings.push('AI relevance checks failed. No unverified papers are shown. Please retry.');
+        } else {
+          warnings.push('AI relevance ranking was unavailable. These keyword matches are unverified.');
+        }
       }
     }
     signal?.throwIfAborted();

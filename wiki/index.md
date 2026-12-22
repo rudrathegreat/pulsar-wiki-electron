@@ -33,7 +33,7 @@ Saved sources: select multiple documents in the Saved sources view and delete th
 
 Source navigation: the wiki sidebar's Add sources button opens the Sources page. Source rename and delete actions use in-app dialogs with theme-specific colours and accessible input focus.
 
-Paper discovery: searches use one keyword, sciX review, or AI-ranked research-question route; filter and sort changes retain the question route.
+For topics and questions, Sources uses AI to identify scientific requirements and plan complementary SciX searches. It screens up to 120 unique titles and abstracts and can return fewer than 20 papers. Exact lookups bypass AI. [Search service](../agent/source-discovery.js) and [relevance checks](../agent/paper-ranking.js)
 
 Ask AI paper citations and reference links open the paper details in Sources, where an available open arXiv PDF can be imported. [Sources interface](../public/app.js)
 
@@ -117,6 +117,6 @@ Ask AI uses the highlight to identify the subject of the question and looks for 
 All 41 wiki pages were updated to use the two-sentence declaration format. [[log]]
 
 ---
-*Last updated: 2026-11-25*
+*Last updated: 2026-12-22*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, with the latest set of changes applied on 2026-11-25. This update documented the Linux desktop installer and linked to the installation guide, and changes were approved by the author before implementation.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update described scientific query planning, SciX retrieval and paper screening based on the linked application code, and changes were approved by the author before implementation.

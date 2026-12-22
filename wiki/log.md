@@ -475,4 +475,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-11-25 | Workspace / application | Added an amd64 Debian package build for the PulsarWiki desktop app. [Packaging configuration](../package.json) [Linux installation and launch](../README.md#linux-desktop-app) |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, with the latest set of changes applied on 2026-11-25. This update recorded the Linux desktop installer build, and changes were approved by the author before implementation.
+| 2026-12-22 | Workspace / application | Added scientific interpretation of topics and questions, complementary SciX searches and relevance screening based on titles and abstracts. [Search service](../agent/source-discovery.js) [AI screening](../agent/paper-ranking.js) [Search tests](../test/paper-ranking.test.js) |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update recorded the changes to paper discovery and the associated tests, and changes were approved by the author before implementation.
