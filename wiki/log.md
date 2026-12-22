@@ -477,4 +477,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-22 | Workspace / application | Added scientific interpretation of topics and questions, complementary SciX searches and relevance screening based on titles and abstracts. [Search service](../agent/source-discovery.js) [AI screening](../agent/paper-ranking.js) [Search tests](../test/paper-ranking.test.js) |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update recorded the changes to paper discovery and the associated tests, and changes were approved by the author before implementation.
+| 2026-12-22 | Workspace / application | Made sorting and filtering reversible across the screened collection without rerunning the search. [Sources toolbar](../public/app.js) [ADS metadata](../agent/source-discovery.js) [Control tests](../test/search-controls-client.test.js) |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update recorded local sorting, filtering and the associated tests, and changes were approved by the author before implementation.

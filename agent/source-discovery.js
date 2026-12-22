@@ -10,6 +10,7 @@ const { parse, text } = require('../public/bibtex');
 const ARXIV_API = 'https://export.arxiv.org/api/query';
 const ADS_API = 'https://api.adsabs.harvard.edu/v1/search/query';
 const MAX_RESULTS = 50;
+const MAX_SCREENED = 120;
 const MAX_PDF_BYTES = 75 * 1024 * 1024;
 const ALLOWED_PDF_HOSTS = new Set(['arxiv.org', 'export.arxiv.org']);
 const FILTERS = [
@@ -162,7 +163,7 @@ function mergeSearches(searches) {
   for (let i = 0; i < MAX_RESULTS; i++) {
     for (const search of searches) if (search.results[i]) merged.push(search.results[i]);
   }
-  return deduplicate(merged).slice(0, 120);
+  return deduplicate(merged).slice(0, MAX_SCREENED);
 }
 
 function resultId(result) {
@@ -198,9 +199,13 @@ function parseAdsResponse(payload) {
   const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
   return docs.map(doc => {
     const identifiers = Array.isArray(doc.identifier) ? doc.identifier : [];
+    const properties = [].concat(doc.property || []).map(value => String(value).toLowerCase());
     const arxivId = identifiers.map(arxivIdFromValue).find(Boolean) || null;
     const result = {
       provider: 'NASA ADS', bibcode: doc.bibcode || null, arxivId,
+      publicationStatus: properties.includes('refereed') ? 'refereed'
+        : properties.includes('notrefereed') ? 'non-refereed' : null,
+      collections: [].concat(doc.database || []).map(value => String(value).toLowerCase()),
       doi: (Array.isArray(doc.doi) ? doc.doi[0] : doc.doi) || null,
       title: (Array.isArray(doc.title) ? doc.title[0] : doc.title) || 'Untitled paper',
       authors: Array.isArray(doc.author) ? doc.author : [], abstract: doc.abstract || '',
@@ -449,7 +454,7 @@ class SourceDiscoveryService {
     if (minCitations !== '') clauses.push(`citation_count:[${Number(minCitations)} TO *]`);
     // arXiv cannot verify peer review, ADS collections, or citation counts.
     const requiresAds = refereed !== 'all' || collection !== 'all' || minCitations !== '' || ['citations', 'author'].includes(sort);
-    const rows = Math.min(MAX_RESULTS, Math.max(1, Number(limit) || 20));
+    const rows = Math.min(MAX_SCREENED, Math.max(1, Number(limit) || 20));
     const sourceFilter = query.filters.source?.[0]?.toLowerCase();
     const settled = [];
     const searchWarnings = [];
@@ -468,13 +473,13 @@ class SourceDiscoveryService {
     signal?.throwIfAborted();
     const questionRoute = route === 'research' || route === 'reviews';
     const rerank = questionRoute && typeof this.paperRanking?.rank === 'function';
-    const candidateRows = rerank || (questionRoute && sort !== 'default') ? MAX_RESULTS : rows;
+    const candidateRows = rerank || (questionRoute && sort !== 'default') ? MAX_RESULTS : Math.min(rows, MAX_RESULTS);
     if ((!sourceFilter || ['scix', 'ads', 'nasa-ads'].includes(sourceFilter)) && this.adsToken) {
       const bases = plan ? scientificQueries(plan) : [buildAdsQuery(searchQuery)];
       const userFilters = [plan && buildAdsQuery(query, false), ...clauses.slice(1)].filter(Boolean);
       for (const base of bases) {
         signal?.throwIfAborted();
-        const params = new URLSearchParams({ q: [base, ...userFilters].join(' AND '), fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count', rows: String(candidateRows), sort: questionRoute ? sorts.default : sorts[sort] });
+        const params = new URLSearchParams({ q: [base, ...userFilters].join(' AND '), fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count,property,database', rows: String(candidateRows), sort: questionRoute ? sorts.default : sorts[sort] });
         try {
           const response = await this.fetchAdsSearch(params, { signal, retryTimeoutMs: 25000 });
           settled.push({ source: 'NASA ADS', results: parseAdsResponse(JSON.parse(response)) });
@@ -511,7 +516,6 @@ class SourceDiscoveryService {
       }
     }
     signal?.throwIfAborted();
-    candidates = candidates.slice(0, rows);
     if (questionRoute && sort !== 'default') {
       candidates.sort((a, b) => {
         if (sort === 'citations') return (b.citationCount ?? -1) - (a.citationCount ?? -1);
@@ -520,7 +524,7 @@ class SourceDiscoveryService {
         return 0;
       });
     }
-    const results = this.markDownloaded(candidates);
+    const results = this.markDownloaded(candidates.slice(0, rows));
     this.remember(results);
     if (!this.adsToken && sourceFilter !== 'arxiv') warnings.push(`NASA ADS is unavailable until a NASA ADS API token is added in Settings; ${sourceFilter || requiresAds ? 'no results are shown for the selected filters' : 'arXiv results are shown'}.`);
     if (requiresAds && (!settled.length || settled.some(item => item.error))) warnings.push('The selected filters or sort order require NASA ADS metadata. arXiv fallback is unavailable for these options. Choose All publications, All collections, no minimum citations, and Default or Most recent to allow arXiv results.');

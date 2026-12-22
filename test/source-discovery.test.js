@@ -246,7 +246,7 @@ test('filter changes reuse the same question plan and sort within relevant paper
   const requests = [];
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
     async plan() { planCalls++; return searchPlan('research', 'pulsar glitches'); },
-    async rank(question, papers) { assert.equal(question, 'How do glitches affect pulsars?'); return [papers[1], papers[2], papers[0]]; },
+    async rank(question, papers) { assert.equal(question, 'How do glitches affect pulsars?'); return [papers[1], papers[2]]; },
   }, fetchImpl: async url => {
     requests.push(new URL(String(url)).searchParams);
     return Response.json({ response: { docs: [
@@ -265,6 +265,31 @@ test('filter changes reuse the same question plan and sort within relevant paper
     for (const filter of ['title:"pulsar"', 'database:astronomy', 'citation_count:[1 TO *]']) assert.ok(request.get('q').includes(filter));
     assert.equal(request.get('sort'), 'score desc');
   }
+});
+
+test('the toolbar can access eligible papers beyond rank 20 with ADS filter metadata', async () => {
+  let calls = 0;
+  const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
+    async plan() { return searchPlan('research', 'Gaia'); },
+    async rank(question, papers) { return papers.filter(p => p.bibcode !== 'p0'); },
+  }, fetchImpl: async url => {
+    const params = new URL(url).searchParams;
+    assert.equal(params.get('rows'), '50');
+    assert.match(params.get('fl'), /property,database/);
+    const base = calls++ % 2 * 50;
+    return Response.json({ response: { docs: Array.from({ length: 50 }, (_, i) => ({
+      title: ['Paper ' + (base + i)], bibcode: 'p' + (base + i), citation_count: i + base,
+      database: ['ASTRONOMY', 'Physics'], property: [i ? 'REFEREED' : 'NOTREFEREED'],
+    })) } });
+  } });
+  const data = await service.search('Gaia', { limit: 120, filters: { refereed: 'all' } });
+  assert.equal(data.results.length, 99);
+  assert.equal(data.results[0].publicationStatus, 'non-refereed');
+  assert.equal(data.results.at(-1).publicationStatus, 'refereed');
+  assert.deepEqual(data.results.at(-1).collections, ['astronomy', 'physics']);
+  assert.equal(service.cached(data.results.at(-1).id).bibcode, 'p99');
+  const sorted = await service.search('Gaia', { limit: 1, sort: 'citations' });
+  assert.equal(sorted.results[0].bibcode, 'p99');
 });
 
 test('review routing and title filters survive control changes', async () => {

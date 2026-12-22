@@ -23,21 +23,72 @@ function client(searchSources) {
   return { context, element };
 }
 
-test('search sends default and changed controls to the API', async () => {
+test('submitted searches retain inline restrictions but request the entire screened collection', async () => {
   const requests = [];
   const c = client(async (...args) => { requests.push(args); return { results: [] }; });
   await c.context.runSourceSearch();
   assert.equal(requests[0][2].sort, 'default');
-  assert.equal(requests[0][2].filters.refereed, 'refereed');
+  assert.equal(requests[0][1], 120);
+  assert.equal(requests[0][2].filters.refereed, 'all');
   c.element('source-sort').value = 'citations';
   c.element('source-refereed').value = 'all';
   c.element('source-search-input').value = 'pulsar year:2024';
   c.element('source-min-citations').value = '10';
   await c.context.runSourceSearch();
-  assert.equal(requests[1][2].sort, 'citations');
+  assert.equal(requests[1][2].sort, 'default');
   assert.equal(requests[1][0], 'pulsar year:2024');
   assert.equal(requests[1][2].filters.year, undefined);
-  assert.equal(requests[1][2].filters.minCitations, '10');
+  assert.equal(requests[1][2].filters.minCitations, undefined);
+});
+
+test('toolbar changes derive reversible views without issuing searches, ranking or author lookups', async () => {
+  const papers = [
+    { id: 'A', publicationStatus: 'refereed', collections: ['astronomy', 'physics'], published: '2020-01', citationCount: 4, authors: ['Zhao'] },
+    { id: 'B', publicationStatus: 'non-refereed', collections: ['physics'], published: '2025-01', citationCount: 4, authors: ['Allen'] },
+    { id: 'C', publicationStatus: 'refereed', collections: ['physics'], published: '2021-02', citationCount: 30, authors: ['Bell'], downloaded: true },
+    { id: 'D', citationCount: null },
+  ];
+  let searches = 0, lookups = 0, keywords = 0;
+  const { context, element } = client(async () => { searches++; return { results: papers, ranking: 'ai' }; });
+  context.window = { AuthorOrcids: { hydrate() { lookups++; } } };
+  context.loadSourceKeywords = () => { keywords++; };
+  context.dom.sourceResultsSection = {};
+  context.resultPaperMarkup = paper => paper.id;
+  context.updateSourceSelection = () => {};
+  const listeners = {};
+  for (const id of ['sort', 'collection', 'refereed', 'min-citations', 'downloaded-filter']) {
+    element('source-' + id).addEventListener = (event, handler) => { listeners[id] = handler; };
+  }
+  vm.runInContext(app.slice(app.indexOf('function renderSourceResults('), app.indexOf('function updateSourceSelection(')), context);
+  vm.runInContext(app.slice(app.indexOf("for (const id of ['source-sort'"), app.indexOf("dom.sourceSearchInput.addEventListener('input'")), context);
+  await context.runSourceSearch();
+  assert.equal(element('results').innerHTML, 'AC');
+  element('source-search-input').value = 'unfinished new query';
+  const change = (id, value, expected) => {
+    element('source-' + id).value = value;
+    listeners[id]();
+    assert.equal(element('results').innerHTML, expected);
+  };
+  change('refereed', 'all', 'ABCD');
+  context.state.selectedSourceIds.add('B');
+  change('sort', 'citations', 'CABD');
+  assert.ok(context.state.selectedSourceIds.has('B'));
+  change('sort', 'recent', 'BCAD');
+  change('sort', 'author', 'BCAD');
+  change('sort', 'default', 'ABCD');
+  change('collection', 'astronomy', 'A');
+  assert.equal(context.state.selectedSourceIds.size, 0);
+  change('collection', 'physics', 'ABC');
+  change('min-citations', '5', 'C');
+  change('min-citations', '4', 'ABC');
+  change('downloaded-filter', 'hide', 'AB');
+  change('refereed', 'non-refereed', 'B');
+  change('refereed', 'all', 'AB');
+  change('downloaded-filter', 'all', 'ABC');
+  change('collection', 'all', 'ABC');
+  change('min-citations', '', 'ABCD');
+  assert.deepEqual([searches, lookups, keywords], [1, 1, 1]);
+  assert.equal(context.state.sourceResults, papers);
 });
 
 test('late searches cannot replace newer filtered results or errors', async () => {

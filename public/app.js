@@ -1536,6 +1536,7 @@ function sourceTopicTags(paper) {
 function sourceKeywordMarkup(paper) {
   const tags = sourceTopicTags(paper);
   if (tags.length) return tags.map(tag => `<span>${escHtml(tag)}</span>`).join('');
+  if (paper.deferKeywords && paper.abstract?.trim()) return '<small>Open paper for keywords</small>';
   return `<small>${escHtml(paper.keywordError || (paper.abstract?.trim() ? 'Generating keywords…' : 'No abstract available'))}</small>`;
 }
 
@@ -1547,6 +1548,7 @@ async function loadSourceKeywords(results, isCurrent) {
     while (current() && next < results.length) {
       const paper = results[next++];
       if (!paper.abstract?.trim() || sourceTopicTags(paper).length) continue;
+      paper.deferKeywords = false;
       try { Object.assign(paper, await api.getSourceKeywords(paper.id)); }
       catch (error) { paper.keywordError = `Keywords unavailable: ${stripEmoji(error.message)}`; }
       if (!current()) return;
@@ -1619,8 +1621,8 @@ async function citeSource(id, button) {
   }
 }
 
-function renderSourceResults(results) {
-  state.sourceResultsController?.abort();
+function renderSourceResults(results, { local = false } = {}) {
+  if (!local) state.sourceResultsController?.abort();
   state.sourceResults = Array.isArray(results) ? results : [];
   for (const paper of state.sourceResults) {
     state.sourcePapers.set(paper.id, paper);
@@ -1628,15 +1630,40 @@ function renderSourceResults(results) {
   }
   dom.sourceResultsSection.hidden = false;
   $('source-results-header').hidden = false;
-  const visible = $('source-downloaded-filter').value === 'hide'
-    ? state.sourceResults.filter(paper => !paper.downloaded) : state.sourceResults;
+  const status = $('source-refereed').value || 'all';
+  const collection = $('source-collection').value || 'all';
+  const minimum = $('source-min-citations').value || '';
+  const hideSaved = $('source-downloaded-filter').value === 'hide';
+  // Always derive a new view from the submitted search's original relevance order.
+  const matching = state.sourceResults.filter(paper =>
+    (status === 'all' || paper.publicationStatus === status) &&
+    (collection === 'all' || paper.collections?.includes(collection)) &&
+    (minimum === '' || (Number.isFinite(paper.citationCount) && paper.citationCount >= Number(minimum))));
+  const visible = hideSaved ? matching.filter(paper => !paper.downloaded) : matching;
+  const sort = $('source-sort').value;
+  if (sort === 'citations') visible.sort((a, b) => (b.citationCount ?? -1) - (a.citationCount ?? -1));
+  if (sort === 'recent') visible.sort((a, b) => (b.published || '').localeCompare(a.published || ''));
+  if (sort === 'author') {
+    const names = new Intl.Collator(undefined, { sensitivity: 'base' });
+    visible.sort((a, b) => {
+      const left = a.authors?.[0]?.trim();
+      const right = b.authors?.[0]?.trim();
+      return left && right ? names.compare(left, right) : Number(Boolean(right)) - Number(Boolean(left));
+    });
+  }
+  if (local) {
+    const shown = new Set(visible.map(paper => paper.id));
+    for (const id of state.selectedSourceIds) if (!shown.has(id)) state.selectedSourceIds.delete(id);
+  }
   $('source-results-title').textContent = `${visible.length} paper${visible.length === 1 ? '' : 's'} found`;
   dom.sourceResults.innerHTML = visible.length
     ? visible.map(paper => resultPaperMarkup(paper)).join('')
-    : state.sourceResults.length
+    : matching.length
       ? '<div class="source-empty"><strong>No papers to show</strong><p>All results are already downloaded. Change the downloaded papers filter to show them.</p></div>'
+      : state.sourceResults.length
+      ? '<div class="source-empty"><strong>No papers match these filters</strong><p>Try All publications, All collections or a lower minimum citation count. Papers with unknown metadata are excluded by those filters.</p></div>'
       : '<div class="source-empty"><strong>No matching papers found</strong><p>Try fewer terms, a broader date range, or remove a filter.</p></div>';
-  if (window.AuthorOrcids && visible.length && !state.sourceDetailController) {
+  if (!local && window.AuthorOrcids && visible.length && !state.sourceDetailController) {
     state.sourceResultsController = new AbortController();
     void window.AuthorOrcids.hydrate(dom.sourceResults, visible, { signal: state.sourceResultsController.signal });
   }
@@ -1803,14 +1830,8 @@ async function runSourceSearch() {
   const { signal } = state.sourceSearchController;
   const searchWorkspace = workspaceId;
   const current = () => !signal.aborted && workspaceId === searchWorkspace;
-  const options = {
-    sort: $('source-sort').value,
-    filters: {
-      refereed: $('source-refereed').value,
-      collection: $('source-collection').value,
-      minCitations: $('source-min-citations').value,
-    },
-  };
+  // Toolbar filters are reversible. Only inline restrictions belong in retrieval.
+  const options = { sort: 'default', filters: { refereed: 'all' } };
   dom.sourceFilterSuggestions.classList.remove('visible');
   dom.sourceSearchStatus.className = 'source-search-status visible loading';
   dom.sourceSearchStatus.innerHTML = '<span class="document-spinner"></span><span>Searching for papers...</span>';
@@ -1822,16 +1843,19 @@ async function runSourceSearch() {
   dom.sourceResults.innerHTML = '';
   $('source-results-header').hidden = true;
   try {
-    const data = await api.searchSources(query, 20, options, signal);
+    const data = await api.searchSources(query, 120, options, signal);
     if (!current()) return;
     state.sourceFilters = data.filters || SOURCE_FILTERS;
-    renderSourceResults(data.results);
-    void loadSourceKeywords(state.sourceResults);
+    // Keep the existing 20-paper budget for automatic AI keyword generation.
+    const results = data.results || [];
+    for (const paper of results.slice(20)) paper.deferKeywords = true;
+    renderSourceResults(results);
+    void loadSourceKeywords(results.slice(0, 20), () => state.sourceResults === results);
     const warning = data.warnings?.length ? ` ${data.warnings.join(' ')}` : '';
     const intent = data.route === 'reviews' ? 'Review search' : data.query?.intent === 'specific' ? 'Exact lookup' : data.query?.intent === 'research-question' ? 'Research question' : 'Keyword search';
     dom.sourceSearchStatus.className = `source-search-status visible${warning ? ' warning' : ''}`;
-    const sortNote = options.sort !== 'default' && ['research', 'reviews'].includes(data.route) ? ' Sorted within the most relevant results.' : '';
-    dom.sourceSearchStatus.textContent = `${intent} complete.${data.ranking === 'ai' ? ' AI-ranked by relevance to your question.' : ''}${sortNote}${warning}`;
+    const count = state.sourceResults.length;
+    dom.sourceSearchStatus.textContent = `${intent} complete. ${count} paper${count === 1 ? '' : 's'} before filters.${data.ranking === 'ai' ? ' AI-ranked by relevance to your question.' : ''}${warning}`;
   } catch (error) {
     if (!current()) return;
     dom.sourceSearchStatus.className = 'source-search-status visible error';
@@ -2130,10 +2154,10 @@ function monitorSourceJob(id) {
 
 document.querySelectorAll('[data-source-view]').forEach(button => button.addEventListener('click', () => setSourceView(button.dataset.sourceView)));
 dom.sourceSearchForm.addEventListener('submit', event => { event.preventDefault(); void runSourceSearch(); });
-$('source-downloaded-filter').addEventListener('change', () => renderSourceResults(state.sourceResults));
-for (const id of ['source-sort', 'source-refereed', 'source-collection', 'source-min-citations']) {
+for (const id of ['source-sort', 'source-refereed', 'source-collection', 'source-min-citations', 'source-downloaded-filter']) {
   $(id).addEventListener('change', () => {
-    if (dom.sourceSearchInput.value.trim()) void runSourceSearch();
+    if (!state.sourceResults.length || !$('source-min-citations').reportValidity()) return;
+    renderSourceResults(state.sourceResults, { local: true });
   });
 }
 dom.sourceSearchInput.addEventListener('input', () => {
