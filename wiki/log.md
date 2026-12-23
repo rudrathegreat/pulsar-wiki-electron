@@ -495,4 +495,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-23 | [[paper-search-algorithm]] | Restricted [topic retrieval](../agent/source-discovery.js) to titles and abstracts, preserved short phrases, expanded astronomy abbreviations and removed the [minimum relevance score](../agent/paper-ranking.js). [Query tests](../test/source-discovery.test.js) [Screening tests](../test/paper-ranking.test.js) |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update recorded the changes to paper retrieval and relevance scoring from the linked code and tests.
+| 2026-12-23 | [[paper-search-algorithm]] | Made **All publications** the default in [Sources](../public/index.html) and updated the [results heading](../public/app.js) to show visible and total counts when toolbar filters hide papers. [Search controls tests](../test/search-controls-client.test.js) |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update records the publication filter and results count changes from the linked code and tests.

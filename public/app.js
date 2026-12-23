@@ -1655,7 +1655,10 @@ function renderSourceResults(results, { local = false } = {}) {
     const shown = new Set(visible.map(paper => paper.id));
     for (const id of state.selectedSourceIds) if (!shown.has(id)) state.selectedSourceIds.delete(id);
   }
-  $('source-results-title').textContent = `${visible.length} paper${visible.length === 1 ? '' : 's'} found`;
+  const total = state.sourceResults.length;
+  $('source-results-title').textContent = visible.length < total
+    ? `Showing ${visible.length} of ${total} papers`
+    : `${total} paper${total === 1 ? '' : 's'} found`;
   dom.sourceResults.innerHTML = visible.length
     ? visible.map(paper => resultPaperMarkup(paper)).join('')
     : matching.length
@@ -1855,7 +1858,6 @@ async function runSourceSearch() {
     const warning = data.warnings?.length ? ` ${data.warnings.join(' ')}` : '';
     const intent = data.query?.intent === 'specific' ? 'Exact lookup' : data.query?.intent === 'research-question' ? 'Research question' : 'Keyword search';
     dom.sourceSearchStatus.className = `source-search-status visible${warning ? ' warning' : ''}`;
-    const count = state.sourceResults.length;
     const timing = data.metrics;
     if (timing?.screeningMs != null) {
       const seconds = ms => (ms / 1000).toFixed(1) + ' s';
@@ -1867,7 +1869,7 @@ async function runSourceSearch() {
         `${timing.cached} of ${timing.candidates} decisions reused, ${timing.attempts} screening requests, ${timing.retries} retries`,
       ].join('\n');
     }
-    dom.sourceSearchStatus.textContent = `${intent} complete. ${count} paper${count === 1 ? '' : 's'} before filters.${data.ranking === 'ai' ? ' AI-ranked by relevance to your question.' : ''}${warning}`;
+    dom.sourceSearchStatus.textContent = `${intent} complete.${data.ranking === 'ai' ? ' AI-ranked by relevance.' : ''}${warning}`;
   } catch (error) {
     if (!current()) return;
     dom.sourceSearchStatus.className = 'source-search-status visible error';

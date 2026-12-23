@@ -5,6 +5,12 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+const markup = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+
+function defaultPublicationStatus() {
+  const select = markup.match(/<select id="source-refereed"[^>]*>([\s\S]*?)<\/select>/)[1];
+  return select.match(/<option value="([^"]+)" selected>/)[1];
+}
 
 function client(searchSources) {
   const nodes = new Map();
@@ -12,7 +18,7 @@ function client(searchSources) {
     if (!nodes.has(id)) nodes.set(id, { value: '', hidden: false, innerHTML: '', classList: { remove() {} }, reportValidity: () => true });
     return nodes.get(id);
   };
-  for (const [id, value] of Object.entries({ 'source-search-input': 'pulsar', 'source-sort': 'default', 'source-refereed': 'refereed', 'source-collection': 'all' })) element(id).value = value;
+  for (const [id, value] of Object.entries({ 'source-search-input': 'pulsar', 'source-sort': 'default', 'source-refereed': defaultPublicationStatus(), 'source-collection': 'all' })) element(id).value = value;
   const context = { AbortController, $: element, workspaceId: 'one', state: { selectedSourceIds: new Set(), sourcePapers: new Map() }, api: { searchSources }, SOURCE_FILTERS: [],
     dom: { sourceSearchInput: element('source-search-input'), sourceFilterSuggestions: element('suggestions'), sourceSearchStatus: element('status'), sourceResults: element('results') },
     closeSourceDetail(options) { assert.equal(options.restoreResults, false); }, loadSourceKeywords() {}, stripEmoji: String,
@@ -62,14 +68,18 @@ test('toolbar changes derive reversible views without issuing searches, ranking 
   vm.runInContext(app.slice(app.indexOf('function renderSourceResults('), app.indexOf('function updateSourceSelection(')), context);
   vm.runInContext(app.slice(app.indexOf("for (const id of ['source-sort'"), app.indexOf("dom.sourceSearchInput.addEventListener('input'")), context);
   await context.runSourceSearch();
-  assert.equal(element('results').innerHTML, 'AC');
+  assert.equal(element('results').innerHTML, 'ABCD');
+  assert.equal(element('source-results-title').textContent, '4 papers found');
   element('source-search-input').value = 'unfinished new query';
   const change = (id, value, expected) => {
     element('source-' + id).value = value;
     listeners[id]();
     assert.equal(element('results').innerHTML, expected);
   };
+  change('refereed', 'refereed', 'AC');
+  assert.equal(element('source-results-title').textContent, 'Showing 2 of 4 papers');
   change('refereed', 'all', 'ABCD');
+  assert.equal(element('source-results-title').textContent, '4 papers found');
   context.state.selectedSourceIds.add('B');
   change('sort', 'citations', 'CABD');
   assert.ok(context.state.selectedSourceIds.has('B'));
@@ -137,7 +147,7 @@ test('question searches issue one request and show the selected route', async ()
   element('source-downloaded-filter').value = 'hide';
   context.renderSourceResults(results);
   assert.equal(context.dom.sourceResults.innerHTML, 'new');
-  assert.equal(element('source-results-title').textContent, '1 paper found');
+  assert.equal(element('source-results-title').textContent, 'Showing 1 of 2 papers');
   assert.equal(context.state.sourceResults.length, 2);
   context.renderSourceResults([results[0]]);
   assert.match(context.dom.sourceResults.innerHTML, /All results are already downloaded/);

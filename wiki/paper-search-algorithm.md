@@ -64,7 +64,7 @@ Papers that remain unresolved are omitted with a warning. If every evaluation fa
 
 After screening finishes, the [ranker](../agent/paper-ranking.js) sorts accepted papers by descending score. Ties retain the merged candidate order. The [search service](../agent/source-discovery.js) checks the current bibliography and local files for citation and download status.
 
-[Sources](../public/app.js) displays the completed list once. Toolbar sorting and filtering operate on that collection locally. Choosing **Most relevant** restores the original order. Keyword generation for the first 20 results runs in the background after display.
+[Sources](../public/app.js) displays the completed list once. Toolbar sorting and filtering operate on that collection locally. The [publication status filter](../public/index.html) defaults to **All publications**, so preprints and records without publication status can appear. When toolbar filters hide papers, the results heading shows the visible count and the total in the completed list. Choosing **Most relevant** restores the original order. Keyword generation for the first 20 results runs in the background after display.
 
 ## Reading the timings
 
@@ -75,4 +75,4 @@ Hover over the [completed search status](../public/app.js) to see total time, pl
 - [[index]]
 - [[log]]
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update documents phrase searches, astronomy abbreviations and ranking without a score cutoff using the linked code and tests.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update documents the default publication filter and how the results heading reports the effects of toolbar filters.
