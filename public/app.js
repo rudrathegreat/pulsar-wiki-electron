@@ -1833,6 +1833,7 @@ async function runSourceSearch() {
   // Toolbar filters are reversible. Only inline restrictions belong in retrieval.
   const options = { sort: 'default', filters: { refereed: 'all' } };
   dom.sourceFilterSuggestions.classList.remove('visible');
+  dom.sourceSearchStatus.title = '';
   dom.sourceSearchStatus.className = 'source-search-status visible loading';
   dom.sourceSearchStatus.innerHTML = '<span class="document-spinner"></span><span>Searching for papers...</span>';
   state.selectedSourceIds.clear();
@@ -1852,9 +1853,20 @@ async function runSourceSearch() {
     renderSourceResults(results);
     void loadSourceKeywords(results.slice(0, 20), () => state.sourceResults === results);
     const warning = data.warnings?.length ? ` ${data.warnings.join(' ')}` : '';
-    const intent = data.route === 'reviews' ? 'Review search' : data.query?.intent === 'specific' ? 'Exact lookup' : data.query?.intent === 'research-question' ? 'Research question' : 'Keyword search';
+    const intent = data.query?.intent === 'specific' ? 'Exact lookup' : data.query?.intent === 'research-question' ? 'Research question' : 'Keyword search';
     dom.sourceSearchStatus.className = `source-search-status visible${warning ? ' warning' : ''}`;
     const count = state.sourceResults.length;
+    const timing = data.metrics;
+    if (timing?.screeningMs != null) {
+      const seconds = ms => (ms / 1000).toFixed(1) + ' s';
+      dom.sourceSearchStatus.title = [
+        `Total ${seconds(timing.totalMs)}`,
+        `Planning ${seconds(timing.planningMs)}`,
+        `Retrieval ${seconds(timing.retrievalMs)}`,
+        `Screening ${seconds(timing.screeningMs)} (may overlap retrieval)`,
+        `${timing.cached} of ${timing.candidates} decisions reused, ${timing.attempts} screening requests, ${timing.retries} retries`,
+      ].join('\n');
+    }
     dom.sourceSearchStatus.textContent = `${intent} complete. ${count} paper${count === 1 ? '' : 's'} before filters.${data.ranking === 'ai' ? ' AI-ranked by relevance to your question.' : ''}${warning}`;
   } catch (error) {
     if (!current()) return;

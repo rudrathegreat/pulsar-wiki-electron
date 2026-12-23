@@ -11,6 +11,17 @@ const { References } = require('../agent/references');
 const ID = '0000-0002-1825-0097';
 const OTHER = '0000-0001-5109-3700';
 
+test('large author lists index each record once and retain conflicts across repeated lookups', () => {
+  const names = Array.from({ length: 3000 }, (_, i) => 'Author ' + i);
+  let reads = 0;
+  const records = names.map(name => ({ get name() { reads++; return name; }, orcid: ID }));
+  records.push({ name: names[1], orcid: OTHER }, { name: names[1], orcid: ID });
+  const lookup = Orcid.createAuthorMatcher(records);
+  assert.equal(lookup(names).filter(Boolean).length, 2999);
+  assert.deepEqual(lookup([names[2999], names[1], 'Unknown', names[0]]), [ID, null, null, ID]);
+  assert.equal(reads, names.length);
+});
+
 test('ORCID links validate checksums and escape author names', () => {
   assert.equal(Orcid.normalize(`http://orcid.org/${ID}`), ID);
   for (const invalid of ['0000-0000-0000-0000', 'javascript:alert(1)', `https://evil.test/${ID}`, `${ID}?bad=1`]) assert.equal(Orcid.normalize(invalid), null);

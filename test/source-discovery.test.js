@@ -15,8 +15,8 @@ const {
   safeFileName,
 } = require('../agent/source-discovery');
 
-function searchPlan(type, phrase) {
-  return { type, phrase, objective: phrase, essential: [phrase],
+function searchPlan(phrase) {
+  return { essential: [phrase],
     queries: [[[phrase]], [[phrase + ' observations']]] };
 }
 
@@ -245,7 +245,7 @@ test('filter changes reuse the same question plan and sort within relevant paper
   let planCalls = 0;
   const requests = [];
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
-    async plan() { planCalls++; return searchPlan('research', 'pulsar glitches'); },
+    async plan() { planCalls++; return searchPlan('pulsar glitches'); },
     async rank(question, papers) { assert.equal(question, 'How do glitches affect pulsars?'); return [papers[1], papers[2]]; },
   }, fetchImpl: async url => {
     requests.push(new URL(String(url)).searchParams);
@@ -270,7 +270,7 @@ test('filter changes reuse the same question plan and sort within relevant paper
 test('the toolbar can access eligible papers beyond rank 20 with ADS filter metadata', async () => {
   let calls = 0;
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
-    async plan() { return searchPlan('research', 'Gaia'); },
+    async plan() { return searchPlan('Gaia'); },
     async rank(question, papers) { return papers.filter(p => p.bibcode !== 'p0'); },
   }, fetchImpl: async url => {
     const params = new URL(url).searchParams;
@@ -282,21 +282,21 @@ test('the toolbar can access eligible papers beyond rank 20 with ADS filter meta
       database: ['ASTRONOMY', 'Physics'], property: [i ? 'REFEREED' : 'NOTREFEREED'],
     })) } });
   } });
-  const data = await service.search('Gaia', { limit: 120, filters: { refereed: 'all' } });
+  const data = await service.search('How does Gaia work?', { limit: 120, filters: { refereed: 'all' } });
   assert.equal(data.results.length, 99);
   assert.equal(data.results[0].publicationStatus, 'non-refereed');
   assert.equal(data.results.at(-1).publicationStatus, 'refereed');
   assert.deepEqual(data.results.at(-1).collections, ['astronomy', 'physics']);
   assert.equal(service.cached(data.results.at(-1).id).bibcode, 'p99');
-  const sorted = await service.search('Gaia', { limit: 1, sort: 'citations' });
+  const sorted = await service.search('How does Gaia work?', { limit: 1, sort: 'citations' });
   assert.equal(sorted.results[0].bibcode, 'p99');
 });
 
-test('review routing and title filters survive control changes', async () => {
+test('query planning and title filters survive control changes', async () => {
   let plans = 0;
   const calls = [];
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
-    async plan() { plans++; return searchPlan('reviews', 'pulsar'); },
+    async plan() { plans++; return searchPlan('pulsar'); },
   }, fetchImpl: async url => {
     calls.push(new URL(String(url)).searchParams);
     return Response.json({ response: { docs: [{ bibcode: 'one', title: ['One'], pubdate: '2020-01-01' }, { bibcode: 'two', title: ['Two'], pubdate: '2024-01-01' }] } });
@@ -304,45 +304,46 @@ test('review routing and title filters survive control changes', async () => {
   await service.search('what is a pulsar? title:"pulsar"');
   const changed = await service.search('what is a pulsar? title:"pulsar"', { sort: 'recent', filters: { refereed: 'all' } });
   assert.equal(plans, 1);
-  assert.equal(changed.route, 'reviews');
+  assert.equal(changed.route, 'research');
   assert.deepEqual(changed.results.map(paper => paper.bibcode), ['two', 'one']);
-  assert.match(calls[3].get('q'), /^reviews\(abs:"pulsar"\) AND title:"pulsar"/);
+  assert.match(calls[2].get('q'), /^abs:"pulsar" AND title:"pulsar"/);
   assert.equal(calls[1].get('sort'), 'score desc');
 });
 
-test('question search reports ranking failure and retains provider order', async () => {
+test('question search omits unverified papers on ranking failure', async () => {
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: { async rank() { throw new Error('unavailable'); } }, fetchImpl: async () => Response.json({ response: { docs: [{ bibcode: 'first', title: ['First'] }, { bibcode: 'second', title: ['Second'] }] } }) });
   const result = await service.search('what is a pulsar?');
-  assert.deepEqual(result.results.map(paper => paper.bibcode), ['first', 'second']);
+  assert.deepEqual(result.results, []);
   assert.equal(result.ranking, 'provider');
-  assert.match(result.warnings.join(' '), /AI relevance ranking was unavailable/);
+  assert.match(result.warnings.join(' '), /No unverified papers are shown/);
 });
 
-test('reviews, questions and topics use complementary searches and preserve filters', async () => {
+test('questions share a single route and short topics skip planning but retain ranking', async () => {
   const calls = [];
-  let route = 'reviews';
+  let plans = 0;
   let rankCalls = 0;
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: 'test', paperRanking: {
-    async plan() { return searchPlan(route, route === 'reviews' ? 'pulsar' : 'pulsar timing noise'); },
+    async plan() { return searchPlan(++plans === 1 ? 'pulsar' : 'pulsar timing noise'); },
     async rank(question, papers) { rankCalls++; return [...papers].reverse(); },
   }, fetchImpl: async url => {
     calls.push(new URL(String(url)).searchParams);
     return Response.json({ response: { docs: [{ bibcode: 'one', title: ['One'] }, { bibcode: 'two', title: ['Two'] }] } });
   } });
   const review = await service.search('what is a pulsar? author:"Smith"', { filters: { collection: 'astronomy' } });
-  assert.equal(calls.length, 3);
-  assert.match(calls[0].get('q'), /^reviews\(abs:"pulsar"\)/);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].get('q'), /^abs:"pulsar"/);
   for (const filter of ['author:"Smith"', 'property:refereed', 'database:astronomy']) assert.ok(calls[0].get('q').includes(filter));
-  assert.equal(review.route, 'reviews');
+  assert.equal(review.route, 'research');
   assert.equal(rankCalls, 1);
-  route = 'research';
   const research = await service.search('how does timing noise affect pulsars?');
-  assert.equal(calls.length, 5);
-  assert.match(calls[3].get('q'), /abs:"pulsar timing noise"/);
+  assert.equal(calls.length, 4);
+  assert.match(calls[2].get('q'), /abs:"pulsar timing noise"/);
   assert.equal(research.results[0].bibcode, 'two');
   assert.equal(rankCalls, 2);
   await service.search('pulsars');
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 5);
+  assert.equal(plans, 2);
+  assert.match(calls[4].get('q'), /full:"pulsars"/);
   assert.equal(rankCalls, 3);
 });
 
@@ -356,15 +357,15 @@ test('failed planning uses standard question search and reports the fallback', a
   assert.equal(result.results[0].bibcode, 'one');
 });
 
-test('arXiv falls back to keyword retrieval when a review search is selected', async () => {
+test('arXiv uses original terms without a separate review route', async () => {
   let query;
   const service = new SourceDiscoveryService({ rawDir: os.tmpdir(), adsToken: '', paperRanking: {
-    async plan() { return searchPlan('reviews', 'pulsar'); },
+    async plan() { return searchPlan('pulsar'); },
     async rank(question, papers) { return papers; },
   }, fetchImpl: async url => { query = new URL(String(url)).searchParams.get('search_query'); return new Response(ARXIV_FEED); } });
   const result = await service.search('what is a pulsar? source:arxiv', { filters: { refereed: 'all' } });
   assert.match(query, /all:\(pulsar\)/);
-  assert.match(result.warnings.join(' '), /arXiv does not support sciX review search/);
+  assert.doesNotMatch(result.warnings.join(' '), /review search/);
   assert.equal(result.results.length, 1);
 });
 

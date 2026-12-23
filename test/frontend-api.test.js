@@ -286,3 +286,11 @@ test('project handover is a selection-based, review-gated wiki workflow', () => 
   assert.match(serverSource, /req\.body\?\.reviewed !== true/);
   assert.match(serverSource, /wikiTools\.applyWikiChanges\([\s\S]*name: 'project-handover'[\s\S]*name: 'index'/);
 });
+
+test('paper search requests one JSON result set', async () => {
+  const api = loadApi(async (_url, options) => {
+    assert.equal(JSON.parse(options.body).stream, undefined);
+    return Response.json({ results: [{ id: 'best' }] });
+  });
+  assert.equal((await api.searchSources('topic')).results[0].id, 'best');
+});

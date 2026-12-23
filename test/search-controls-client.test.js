@@ -115,11 +115,11 @@ test('late searches cannot replace newer filtered results or errors', async () =
 
 test('question searches issue one request and show the selected route', async () => {
   const calls = [];
-  const c = client(async (...args) => { calls.push(args); return { results: [], route: 'reviews' }; });
+  const c = client(async (...args) => { calls.push(args); return { results: [], query: { intent: 'research-question' } }; });
   c.element('source-search-input').value = 'what is a pulsar?';
   await c.context.runSourceSearch();
   assert.equal(calls.length, 1);
-  assert.match(c.element('status').textContent, /Review search complete/);
+  assert.match(c.element('status').textContent, /Research question complete/);
 });
 
  test('downloaded filter updates visible results without losing search results', () => {
@@ -145,3 +145,17 @@ test('question searches issue one request and show the selected route', async ()
   context.renderSourceResults(context.state.sourceResults);
   assert.equal(context.dom.sourceResults.innerHTML, 'saved');
  });
+
+test('keeps results hidden until the single ranked response arrives', async () => {
+  let finish;
+  const c = client((...args) => new Promise(resolve => {
+    assert.equal(args.length, 4);
+    finish = resolve;
+  }));
+  const search = c.context.runSourceSearch();
+  assert.equal(c.context.rendered, undefined);
+  assert.match(c.element('status').className, /loading/);
+  finish({ results: [{ id: 'best' }, { id: 'next' }], ranking: 'ai' });
+  await search;
+  assert.deepEqual(c.context.rendered.map(p => p.id), ['best', 'next']);
+});

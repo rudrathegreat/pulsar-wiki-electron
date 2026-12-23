@@ -33,9 +33,15 @@ Saved sources: select multiple documents in the Saved sources view and delete th
 
 Source navigation: the wiki sidebar's Add sources button opens the Sources page. Source rename and delete actions use in-app dialogs with theme-specific colours and accessible input focus.
 
-For topics and questions, Sources uses AI to identify scientific requirements and plan complementary SciX searches. It screens up to 120 unique titles and abstracts. Exact lookups bypass AI. [Search service](../agent/source-discovery.js) and [relevance checks](../agent/paper-ranking.js)
+[[paper-search-algorithm]] explains how Sources retrieves candidates, checks evidence and displays one ranked list.
+
+Short keyword searches of up to six words skip planning and screen up to 50 papers. Questions and longer topics use up to three SciX queries and three essential requirements. Up to eight workers screen up to 120 unique candidates in batches of ten using numbered evidence. Screening can start while SciX is still returning papers. Sources shows one final list in relevance order by default. Hover over the [completed search status](../public/app.js) for timings and cache use. Exact lookups bypass AI. [Search service](../agent/source-discovery.js) and [relevance checks](../agent/paper-ranking.js)
+
+After results appear, [author lookups](../agent/source-discovery.js) use a [name index](../public/orcid.js) to match ORCID identifiers for large collaborations.
 
 The [Sources toolbar](../public/app.js) sorts and filters the current results locally. Choose **Most relevant** to restore the original ranking. Choose **All publications** and **All collections** and clear the citation minimum to include papers with missing metadata. Submit a new search to change restrictions typed in the search bar.
+
+Repeat searches in the same workspace can reuse [SciX results](../agent/source-discovery.js) for five minutes and [relevance decisions](../agent/paper-ranking.js) for 24 hours across restarts when the question, model, screening instructions, requirements and supplied evidence match. The local cache stores hashes, scores and expiry times. The app checks the current bibliography and downloaded files each time.
 
 Ask AI paper citations and reference links open the paper details in Sources, where an available open arXiv PDF can be imported. [Sources interface](../public/app.js)
 
@@ -119,6 +125,6 @@ Ask AI uses the highlight to identify the subject of the question and looks for 
 All 41 wiki pages were updated to use the two-sentence declaration format. [[log]]
 
 ---
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update documented local sorting and filtering based on the Sources implementation, and changes were approved by the author before implementation.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update describes how the linked search code matches author identifiers.

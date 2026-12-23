@@ -15,12 +15,21 @@
     return (parts.length === 2 ? `${parts[1]} ${parts[0]}` : parts.join(' '))
       .normalize('NFKC').toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
   }
+  function createAuthorMatcher(records) {
+    // Index once per paper. A conflicting ID makes this name ambiguous permanently.
+    const byName = new Map();
+    for (const record of records) {
+      const id = normalize(record.orcid);
+      if (!id) continue;
+      const key = nameKey(record.name);
+      if (!key) continue;
+      if (!byName.has(key)) byName.set(key, id);
+      else if (byName.get(key) !== id) byName.set(key, null);
+    }
+    return names => names.map(name => byName.get(nameKey(name)) ?? null);
+  }
   function matchAuthors(names, records) {
-    return names.map(name => {
-      const matches = records.filter(record => nameKey(record.name) === nameKey(name));
-      const ids = new Set(matches.map(record => normalize(record.orcid)).filter(Boolean));
-      return ids.size === 1 ? [...ids][0] : null;
-    });
+    return createAuthorMatcher(records)(names);
   }
   const esc = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   function author(name, id) {
@@ -55,7 +64,7 @@
       } catch { /* Author names remain usable when metadata services are unavailable. */ }
     }
   }
-  const api = { normalize, matchAuthors, author, markup, hydrate };
+  const api = { normalize, createAuthorMatcher, matchAuthors, author, markup, hydrate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AuthorOrcids = api;
 })(globalThis);

@@ -479,4 +479,18 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-22 | Workspace / application | Made sorting and filtering reversible across the screened collection without rerunning the search. [Sources toolbar](../public/app.js) [ADS metadata](../agent/source-discovery.js) [Control tests](../test/search-controls-client.test.js) |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-22. This update recorded local sorting, filtering and the associated tests, and changes were approved by the author before implementation.
+| 2026-12-22 | Workspace / application | Ran complementary SciX queries in parallel, indexed bibliography entries once per result set and added temporary caches for SciX pages and relevance decisions. [Retrieval](../agent/source-discovery.js) [Screening](../agent/paper-ranking.js) [Tests](../test/paper-ranking.test.js) |
+
+| 2026-12-23 | Workspace / application | Set [screening](../agent/paper-ranking.js) to six workers and ten papers per batch, shared retries across idle workers and reused the [bibliography index](../agent/source-discovery.js) while unchanged. Added [concurrency tests](../test/paper-ranking.test.js). |
+
+| 2026-12-23 | Workspace / application | Changed [Sources](../public/app.js) to display one [ranked list](../agent/paper-ranking.js) after screening finishes. Added [display tests](../test/search-controls-client.test.js). |
+
+| 2026-12-23 | Workspace / application | Overlapped [retrieval](../agent/source-discovery.js) and [screening](../agent/paper-ranking.js), balanced batches, shortened evidence requests and added a local decision cache. Added [provider](../agent/providers.js) support for low reasoning effort, [timings](../public/app.js) and [tests](../test/paper-ranking.test.js). |
+
+| 2026-12-23 | [[paper-search-algorithm]] | Documented the current Sources search process from query interpretation through evidence checks and final ranking. |
+
+| 2026-12-23 | [[paper-search-algorithm]] | Added direct short-topic searches, limited plans to three queries and three requirements, and switched to eight workers and numbered evidence. [Search](../agent/source-discovery.js) [Screening](../agent/paper-ranking.js) [Tests](../test/paper-ranking.test.js) |
+
+| 2026-12-23 | Workspace / application | Fixed a freeze after search results appeared by indexing [ORCID matches](../public/orcid.js) once per lookup and [reusing the index](../agent/source-discovery.js). Added a [large collaboration test](../test/orcid.test.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update records the search freeze fix and the regression test based on the linked code.

@@ -38,6 +38,7 @@ function providerFailure(error) {
     return new ProviderError(message, publicCode);
   }
   const status = error?.status || error?.statusCode;
+  if (status === 400) return new ProviderError('ChatGPT rejected the request format.', 'invalid-request');
   if (status === 401) return new ProviderError('Your ChatGPT session is no longer valid. Sign in again to continue.', 'reauthorization-required');
   if (status === 403) return new ProviderError('The connected ChatGPT account is not permitted to complete this request.', 'subscription-not-eligible');
   if (status === 429) return new ProviderError('The ChatGPT usage limit was reached. Review usage at https://chatgpt.com/settings/usage.', 'subscription-limit-reached');
@@ -79,8 +80,9 @@ async function callTool(executeTool, onTool, name, args) {
   }
 }
 
-async function openAIResponse(client, request, { onDelta, signal }) {
+async function openAIResponse(client, request, { onDelta, signal, onStarted }) {
   const stream = await client.responses.create({ ...request, store: false, stream: true }, { signal });
+  onStarted?.();
   let completed = null;
   const completedItems = [];
   for await (const event of stream) {
@@ -132,7 +134,8 @@ function responseDiagnostics(responseSteps, outputTypes) {
 function createChatGPTAdapter({ accessToken, client } = {}) {
   const openai = client || new OpenAI({ apiKey: accessToken, baseURL: 'https://api.openai.com/v1', maxRetries: 0 });
   return {
-    async runTurn({ model, instructions, messages, tools, executeTool, onDelta, onTool, signal }) {
+    reportsRequestStart: true,
+    async runTurn({ model, instructions, messages, tools, executeTool, onDelta, onTool, signal, textFormat, reasoningEffort, onStarted }) {
       let input = messages.map(message => ({ role: message.role, content: message.content || message.text }));
       const outputTypes = [];
       let responseSteps = 0;
@@ -144,8 +147,11 @@ function createChatGPTAdapter({ accessToken, client } = {}) {
             instructions,
             input,
             tools: toOpenAITools(tools),
+            ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+            ...(textFormat ? { text: { format: textFormat } } : {}),
           }, {
             signal,
+            onStarted,
             onDelta: text => { streamedText += text; onDelta?.(text); },
           });
           responseSteps += 1;

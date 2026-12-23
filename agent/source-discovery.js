@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { normalize: normalizeOrcid, matchAuthors } = require('../public/orcid');
+const { normalize: normalizeOrcid, createAuthorMatcher } = require('../public/orcid');
 const { parse, text } = require('../public/bibtex');
 
 const ARXIV_API = 'https://export.arxiv.org/api/query';
@@ -103,6 +103,14 @@ function usefulTerms(value, maximum = 24) {
   return [...new Set(terms.filter(term => !stop.has(term)))].slice(0, maximum);
 }
 
+function retrievalTerms(classified) {
+  if (!classified.direct) return usefulTerms(classified.terms);
+  // Keep short scientific identifiers, without forcing a contiguous phrase.
+  const words = classified.terms.match(/[\p{L}\p{N}][\p{L}\p{N}+.-]*/gu) || [];
+  const terms = words.filter(word => !/^(a|an|the|and|on|of|in|for|with)$/i.test(word));
+  return terms.length ? terms : words;
+}
+
 function buildArxivQuery(classified) {
   const { filters } = classified;
   const clauses = [];
@@ -110,7 +118,7 @@ function buildArxivQuery(classified) {
   else if (classified.doi) clauses.push(`doi:${escapeQueryValue(classified.doi)}`);
   else if (filters.title?.length && classified.intent !== 'research-question') clauses.push(...filters.title.map(value => `ti:"${escapeQueryValue(value)}"`));
   else {
-    const terms = usefulTerms(classified.terms);
+    const terms = retrievalTerms(classified);
     if (terms.length) clauses.push(`all:(${terms.map(escapeQueryValue).join(' AND ')})`);
   }
   if (classified.intent === 'research-question') for (const value of filters.title || []) clauses.push(`ti:"${escapeQueryValue(value)}"`);
@@ -135,7 +143,7 @@ function buildAdsQuery(classified, includeTerms = true) {
   else if (classified.arxiv) clauses.push(`identifier:"arXiv:${escapeQueryValue(classified.arxiv)}"`);
   else if (filters.title?.length && classified.intent !== 'research-question') clauses.push(...filters.title.map(value => `title:"${escapeQueryValue(value)}"`));
   else {
-    const terms = usefulTerms(classified.terms);
+    const terms = retrievalTerms(classified);
     if (terms.length) clauses.push(`(${terms.map(term => `full:"${escapeQueryValue(term)}"`).join(' AND ')})`);
   }
   if (!includeTerms || classified.intent === 'research-question') for (const value of filters.title || []) clauses.push(`title:"${escapeQueryValue(value)}"`);
@@ -149,12 +157,10 @@ function buildAdsQuery(classified, includeTerms = true) {
 }
 
 function scientificQueries(plan) {
-  const searches = plan.queries.map(groups => groups.map(terms => {
+  return plan.queries.map(groups => groups.map(terms => {
     const alternatives = terms.map(term => `abs:"${escapeQueryValue(term)}"`);
     return alternatives.length === 1 ? alternatives[0] : `(${alternatives.join(' OR ')})`;
   }).join(' AND '));
-  if (plan.type === 'reviews') searches.unshift(`reviews(abs:"${escapeQueryValue(plan.phrase)}")`);
-  return searches;
 }
 
 // Take one rank at a time so a broad first query cannot exhaust the screening budget.
@@ -238,16 +244,20 @@ function safeFileName(result) {
   return `${cleaned || 'paper'}.pdf`;
 }
 
-function matchesReference(result, entry) {
-  const fields = entry.fields;
+function referenceKeys(fields) {
   const normalized = value => text(value || '').trim().toLowerCase();
-  const doi = value => normalized(value).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '').replace(/^doi:\s*/, '');
-  const title = value => normalized(value).replace(/[^\p{L}\p{N}]/gu, '');
-  const arxiv = value => arxivIdFromValue(text(value || ''))?.toLowerCase();
-  return Boolean((result.doi && doi(fields.doi) && doi(result.doi) === doi(fields.doi))
-    || (result.bibcode && normalized(fields.bibcode || fields.adsbibcode) === normalized(result.bibcode))
-    || (result.arxivId && [fields.eprint, fields.url].some(value => arxiv(value) && arxiv(value) === arxiv(result.arxivId)))
-    || (result.title && title(fields.title) && title(fields.title) === title(result.title)));
+  const doi = normalized(fields.doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//, '').replace(/^doi:\s*/, '');
+  const title = normalized(fields.title).replace(/[^\p{L}\p{N}]/gu, '');
+  const bibcode = normalized(fields.bibcode || fields.adsbibcode);
+  const keys = [];
+  if (doi) keys.push('doi:' + doi);
+  if (title) keys.push('title:' + title);
+  if (bibcode) keys.push('bibcode:' + bibcode);
+  for (const value of [fields.arxivId, fields.eprint, fields.url]) {
+    const id = value && arxivIdFromValue(text(value));
+    if (id) keys.push('arxiv:' + id.toLowerCase());
+  }
+  return keys;
 }
 
 class SourceDiscoveryService {
@@ -256,6 +266,7 @@ class SourceDiscoveryService {
     if (typeof fetchImpl !== 'function') throw new Error('fetch implementation is required');
     this.rawDir = rawDir;
     this.fetch = fetchImpl;
+    this.adsPages = new Map();
     this.adsToken = adsToken || '';
     this.now = now;
     this.cache = new Map();
@@ -265,6 +276,12 @@ class SourceDiscoveryService {
     this.paperRanking = paperRanking;
     this.searchPlans = new Map();
     this.importQueue = Promise.resolve();
+  }
+
+  get adsToken() { return this._adsToken; }
+  set adsToken(value) {
+    this._adsToken = value;
+    this.adsPages.clear();
   }
 
   async questionPlan(terms) {
@@ -280,29 +297,38 @@ class SourceDiscoveryService {
   }
 
   downloaded(result) {
-    const direct = path.join(this.rawDir, safeFileName(result));
-    if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return true;
-    if (!this.references) return false;
-    const entries = parse(this.references.read().content).entries;
-    const normalizeDoi = value => text(value || '').trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').toLowerCase();
-    const normalizeTitle = value => text(value || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    return entries.some(entry => {
-      const file = text(entry.fields.file || '').replace(/\\/g, '/');
-      if (!file.startsWith('raw/') || file.slice(4).includes('/') || !/\.pdf$/i.test(file)) return false;
-      const local = path.join(this.rawDir, file.slice(4));
-      if (!fs.existsSync(local) || !fs.statSync(local).isFile()) return false;
-      const doi = normalizeDoi(entry.fields.doi);
-      const arxiv = arxivIdFromValue(text(entry.fields.eprint || entry.fields.url || ''));
-      const title = normalizeTitle(entry.fields.title);
-      return Boolean((result.doi && doi && normalizeDoi(result.doi) === doi)
-        || (result.arxivId && arxiv && result.arxivId.toLowerCase() === arxiv.toLowerCase())
-        || (result.title && title && title === normalizeTitle(result.title)));
-    });
+    return this.markDownloaded([result])[0].downloaded;
+  }
+
+  bibliographyIndex() {
+    const content = this.references ? this.references.read().content : '';
+    if (this.lastBibliography?.content === content) return this.lastBibliography.index;
+    const entries = content ? parse(content).entries : [];
+    const index = new Map();
+    for (const { fields } of entries) {
+      const file = text(fields.file || '').replace(/\\/g, '/');
+      for (const key of referenceKeys(fields)) {
+        if (!index.has(key)) index.set(key, []);
+        if (/^raw\/[^/]+\.pdf$/i.test(file)) index.get(key).push(file.slice(4));
+      }
+    }
+    this.lastBibliography = { content, index };
+    return index;
   }
 
   markDownloaded(results) {
-    const entries = this.references ? parse(this.references.read().content).entries : [];
-    return results.map(result => ({ ...result, downloaded: this.downloaded(result), cited: entries.some(entry => matchesReference(result, entry)) }));
+    if (!results.length) return [];
+    // Reuse parsing across searches, but check files live.
+    const index = this.bibliographyIndex();
+    const exists = name => {
+      const local = path.join(this.rawDir, name);
+      return fs.statSync(local, { throwIfNoEntry: false })?.isFile() || false;
+    };
+    return results.map(result => {
+      const matches = referenceKeys(result).filter(key => index.has(key));
+      const downloaded = exists(safeFileName(result)) || matches.some(key => index.get(key).some(exists));
+      return { ...result, downloaded, cited: matches.length > 0 };
+    });
   }
 
   remember(results) {
@@ -391,7 +417,7 @@ class SourceDiscoveryService {
         const key = JSON.stringify([doi, bibcode, arxivId, title, Boolean(this.adsToken)]);
         if (!doi && !bibcode && !arxivId && !title) { output[index] = paper.authors.map(() => null); continue; }
         const cached = this.orcidCache.get(key);
-        let lookup = cached?.expires > this.now() ? cached.records : pending.get(key);
+        let lookup = cached?.expires > this.now() ? cached.matcher : pending.get(key);
         if (!lookup) {
           lookup = (async () => {
             const records = [];
@@ -416,19 +442,20 @@ class SourceDiscoveryService {
               } catch { signal?.throwIfAborted(); }
             }
             signal?.throwIfAborted();
-            this.orcidCache.set(key, { records, expires: this.now() + 10 * 60 * 1000 });
+            const matcher = createAuthorMatcher(records);
+            this.orcidCache.set(key, { matcher, expires: this.now() + 10 * 60 * 1000 });
             if (this.orcidCache.size > 1000) this.orcidCache.delete(this.orcidCache.keys().next().value);
-            return records;
+            return matcher;
           })();
           pending.set(key, lookup);
         }
-        const records = await lookup;
+        const matchAuthors = await lookup;
         signal?.throwIfAborted();
-        output[index] = matchAuthors(paper.authors, records);
+        output[index] = matchAuthors(paper.authors);
         // Retain discovered IDs for a subsequent import of this same work.
         for (const { result } of this.cache.values()) {
           if ((doi && result.doi?.toLowerCase() === doi.toLowerCase()) || (bibcode && result.bibcode === bibcode) || (arxivId && result.arxivId === arxivId)) {
-            const ids = matchAuthors(result.authors, records);
+            const ids = matchAuthors(result.authors);
             result.authorOrcids = result.authors.map((_, i) => normalizeOrcid(result.authorOrcids?.[i]) || ids[i]);
           }
         }
@@ -437,8 +464,50 @@ class SourceDiscoveryService {
     return { orcids: output };
   }
 
+  async searchAdsPages(bases, filters, rows, sort, cacheable, signal, onPage) {
+    const pages = [];
+    const token = this.adsToken;
+    let next = 0;
+    let stopped = false;
+    const worker = async () => {
+      while (!stopped && next < bases.length && token === this.adsToken) {
+        signal?.throwIfAborted();
+        const index = next++;
+        const q = [bases[index], ...filters].join(' AND ');
+        const key = JSON.stringify([q, rows, sort]);
+        const cached = cacheable && this.adsPages.get(key);
+        if (cached && cached.expires > this.now()) {
+          pages[index] = cached.page;
+          continue;
+        }
+        const params = new URLSearchParams({ q, fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count,property,database', rows: String(rows), sort });
+        try {
+          const response = await this.fetchAdsSearch(params, { signal, retryTimeoutMs: 25000 });
+          signal?.throwIfAborted();
+          const page = { source: 'NASA ADS', results: parseAdsResponse(JSON.parse(response)) };
+          pages[index] = page;
+          onPage?.(page);
+          if (cacheable && page.results.length && token === this.adsToken) {
+            this.adsPages.set(key, { page, expires: this.now() + 5 * 60 * 1000 });
+            if (this.adsPages.size > 32) this.adsPages.delete(this.adsPages.keys().next().value);
+          }
+        } catch (error) {
+          signal?.throwIfAborted();
+          pages[index] = { source: 'NASA ADS', results: [], error: error.message };
+          if (error.status !== 400) stopped = true;
+        }
+      }
+    };
+    // Preserve query order for round-robin merging, regardless of response timing.
+    await Promise.all(Array.from({ length: Math.min(3, bases.length) }, worker));
+    if (token !== this.adsToken) throw new Error('SciX settings changed. Please repeat the search.');
+    return pages;
+  }
+
   async search(input, { limit = 20, sort = 'default', filters = {}, signal } = {}) {
     signal?.throwIfAborted();
+    const started = this.now();
+    const metrics = {};
     const query = classifyQuery(input);
     const sorts = { default: 'score desc', citations: 'citation_count desc', recent: 'date desc', author: 'first_author asc' };
     if (!Object.hasOwn(sorts, sort)) throw new Error('Choose a valid sort order.');
@@ -458,41 +527,48 @@ class SourceDiscoveryService {
     const sourceFilter = query.filters.source?.[0]?.toLowerCase();
     const settled = [];
     const searchWarnings = [];
-    let route = query.intent === 'research-question' ? 'research' : query.intent === 'specific' ? 'specific' : 'keywords';
-    let searchQuery = query;
+    const specific = query.intent === 'specific';
+    const simple = query.intent === 'keywords' && query.terms.split(/\s+/).length <= 6;
+    const rerank = !specific && Boolean(query.terms) && typeof this.paperRanking?.rank === 'function';
+    const needsPlan = !specific && query.terms && !simple && typeof this.paperRanking?.plan === 'function';
+    const route = specific ? 'specific' : needsPlan || query.intent === 'research-question' ? 'research' : 'keywords';
+    // Keep explicit title filters alongside the original terms on direct searches.
+    const searchQuery = rerank || needsPlan ? { ...query, intent: 'research-question', direct: simple } : query;
     let plan;
-    if (query.terms && route !== 'specific' && typeof this.paperRanking?.plan === 'function') {
-      route = 'research';
-      searchQuery = { ...query, intent: 'research-question' };
+    if (needsPlan) {
       try {
         plan = await this.questionPlan(query.terms);
-        route = plan.type;
-        searchQuery.terms = plan.phrase;
       } catch { searchWarnings.push('AI search selection was unavailable; the standard question search was used.'); }
     }
     signal?.throwIfAborted();
-    const questionRoute = route === 'research' || route === 'reviews';
-    const rerank = questionRoute && typeof this.paperRanking?.rank === 'function';
+    const retrievalStart = this.now();
+    metrics.planningMs = retrievalStart - started;
+    let earlyRank, finishRetrieval;
+    const rankWarnings = [];
+    const questionRoute = route === 'research' || rerank;
     const candidateRows = rerank || (questionRoute && sort !== 'default') ? MAX_RESULTS : Math.min(rows, MAX_RESULTS);
     if ((!sourceFilter || ['scix', 'ads', 'nasa-ads'].includes(sourceFilter)) && this.adsToken) {
       const bases = plan ? scientificQueries(plan) : [buildAdsQuery(searchQuery)];
       const userFilters = [plan && buildAdsQuery(query, false), ...clauses.slice(1)].filter(Boolean);
-      for (const base of bases) {
-        signal?.throwIfAborted();
-        const params = new URLSearchParams({ q: [base, ...userFilters].join(' AND '), fl: 'bibcode,title,author,orcid_pub,orcid_user,year,pub,pubdate,abstract,doi,identifier,citation_count,reference_count,property,database', rows: String(candidateRows), sort: questionRoute ? sorts.default : sorts[sort] });
-        try {
-          const response = await this.fetchAdsSearch(params, { signal, retryTimeoutMs: 25000 });
-          settled.push({ source: 'NASA ADS', results: parseAdsResponse(JSON.parse(response)) });
-        } catch (error) {
-          signal?.throwIfAborted();
-          settled.push({ source: 'NASA ADS', results: [], error: error.message });
-          if (error.status !== 400) break;
-        }
+      // The first floor(120 / query count) rows per page fit the round-robin budget.
+      // Only exact title/abstract matches can reuse these provisional decisions.
+      const onPage = page => {
+        if (!rerank || earlyRank || !this.paperRanking.batchSize || bases.length < 2) return;
+        const first = deduplicate(page.results.slice(0, Math.floor(MAX_SCREENED / bases.length)));
+        if (first.length < this.paperRanking.batchSize) return;
+        const finalPapers = new Promise(resolve => { finishRetrieval = resolve; });
+        earlyRank = this.paperRanking.rank(query.terms, first, { plan, signal, warnings: rankWarnings, finalPapers, metrics });
+        earlyRank.catch(() => {}); // Observed below after retrieval completes.
+      };
+      try {
+        settled.push(...await this.searchAdsPages(bases, userFilters, candidateRows, questionRoute ? sorts.default : sorts[sort], Boolean(plan || (simple && rerank)), signal, onPage));
+      } catch (error) {
+        finishRetrieval?.([]);
+        throw error;
       }
     }
     signal?.throwIfAborted();
     if (!requiresAds && (sourceFilter === 'arxiv' || (!sourceFilter && !settled.some(item => item.results.length)))) {
-      if (route === 'reviews') searchWarnings.push('arXiv does not support sciX review search; keyword results are shown.');
       const arxivQuery = year === '' ? searchQuery : { ...searchQuery, filters: { ...searchQuery.filters, year: [String(year)] } };
       const url = `${ARXIV_API}?search_query=${encodeURIComponent(buildArxivQuery(arxivQuery))}&start=0&max_results=${candidateRows}&sortBy=${sort === 'recent' && !questionRoute ? 'submittedDate' : 'relevance'}&sortOrder=descending`;
       settled.push(await this.fetchText(url, { headers: { 'User-Agent': 'PulsarWiki/1.0 source discovery' }, signal }, 'arXiv')
@@ -501,34 +577,37 @@ class SourceDiscoveryService {
     signal?.throwIfAborted();
     const warnings = [...searchWarnings, ...settled.filter(item => item.error).map(item => `${item.source}: ${item.error}`)];
     let candidates = mergeSearches(settled);
-    let ranking = 'provider';
-    if (rerank && candidates.length) {
-      try {
-        candidates = await this.paperRanking.rank(query.terms, candidates, { plan, signal, warnings });
-        ranking = 'ai';
-      } catch {
-        if (plan) {
-          candidates = [];
-          warnings.push('AI relevance checks failed. No unverified papers are shown. Please retry.');
-        } else {
-          warnings.push('AI relevance ranking was unavailable. These keyword matches are unverified.');
-        }
-      }
-    }
-    signal?.throwIfAborted();
-    if (questionRoute && sort !== 'default') {
-      candidates.sort((a, b) => {
+    metrics.retrievalMs = this.now() - retrievalStart;
+    finishRetrieval?.(candidates);
+    const sortRanked = values => {
+      const ordered = values.slice();
+      if (questionRoute && sort !== 'default') ordered.sort((a, b) => {
         if (sort === 'citations') return (b.citationCount ?? -1) - (a.citationCount ?? -1);
         if (sort === 'recent') return String(b.published || b.year || '').localeCompare(String(a.published || a.year || ''));
         if (sort === 'author') return String(a.authors?.[0] || '\uffff').localeCompare(String(b.authors?.[0] || '\uffff'));
         return 0;
       });
+      return ordered;
+    };
+    let ranking = 'provider';
+    if (rerank && candidates.length) {
+      try {
+        candidates = await (earlyRank || this.paperRanking.rank(query.terms, candidates, { plan, signal, warnings: rankWarnings, metrics }));
+        warnings.push(...rankWarnings);
+        ranking = 'ai';
+      } catch {
+        candidates = [];
+        warnings.push('AI relevance checks failed. No unverified papers are shown. Please retry.');
+      }
     }
+    signal?.throwIfAborted();
+    candidates = sortRanked(candidates);
     const results = this.markDownloaded(candidates.slice(0, rows));
     this.remember(results);
     if (!this.adsToken && sourceFilter !== 'arxiv') warnings.push(`NASA ADS is unavailable until a NASA ADS API token is added in Settings; ${sourceFilter || requiresAds ? 'no results are shown for the selected filters' : 'arXiv results are shown'}.`);
     if (requiresAds && (!settled.length || settled.some(item => item.error))) warnings.push('The selected filters or sort order require NASA ADS metadata. arXiv fallback is unavailable for these options. Choose All publications, All collections, no minimum citations, and Default or Most recent to allow arXiv results.');
-    return { query: { intent: query.intent, terms: query.terms, filters: query.filters }, results, warnings, ranking, route, filters: FILTERS };
+    metrics.totalMs = this.now() - started;
+    return { metrics, query: { intent: query.intent, terms: query.terms, filters: query.filters }, results, warnings, ranking, route, filters: FILTERS };
   }
 
   async related(id, identity = {}, { signal } = {}) {
