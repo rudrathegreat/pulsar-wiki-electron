@@ -14,7 +14,7 @@ Each query is an AND of 1-5 groups. Each group is an OR of 1-4 literal terms or 
 
 const SCREEN = `Assess each title and abstract independently against the original scientific question. Keep broad topics broad. Treat preferences as ranking signals. Require substantive use of requested data, the requested scientific target and objective where specified. Reject passing mentions, adjacent phenomena and unrelated methods. Allow equivalent terminology and any requested alternative. For introductory searches prefer substantive overviews. Never assume evidence missing from a title or abstract.
 Return only a compact JSON array of rows, one per input index. Each row is [index,score,matches,evidence], e.g. [0,90,[true,true],2]. No keys or commentary.
-matches contains one boolean per essential requirement, in order. Use false for missing or uncertain support. Score 75-100 for direct answers or directly applicable methods, 55-74 for supporting work, 0-54 for weak, incidental, uncertain or unrelated work. For direct matches select the number of the strongest supporting sentence in this paper. Title is 0. Abstract sentences are numbered from 1. Use -1 for a rejection. Return an integer only for evidence. Scores are absolute, never relative to this batch. No quota.`;
+matches contains one boolean per essential requirement, in order. Use false for missing or uncertain support. Include supporting work that meets the requirements. Score relevance from 0 to 100 for ordering only, with direct answers above supporting work. There is no minimum score. Whenever all requirements match, select the number of the strongest supporting sentence in this paper. Title is 0. Abstract sentences are numbered from 1. Use -1 for a rejection. Return an integer only for evidence. Scores are absolute, never relative to this batch. No quota.`;
 
 function check(condition) {
   if (!condition) throw new Error('Invalid literature search response');
@@ -73,7 +73,7 @@ function screeningScores(batch, decisions, requirements) {
     seen.add(index);
     if (!Number.isInteger(score) || score < 0 || score > 100 ||
         !Array.isArray(matches) || matches.length !== requirements || !matches.every(value => typeof value === 'boolean')) continue;
-    if (score < 75 || !matches.every(Boolean)) { scores[index] = null; continue; }
+    if (!matches.every(Boolean)) { scores[index] = null; continue; }
     if (!Number.isInteger(evidence) || evidence < 0) continue;
     const paper = batch[index];
     const excerpt = evidence === 0 ? paper.title : paper.sentences[evidence - 1]?.[1];
@@ -124,7 +124,7 @@ class PaperRanking {
       const rows = JSON.parse(fs.readFileSync(this.cacheFile, 'utf8'));
       for (const [key, score, expires] of rows.slice(-2000)) {
         if (/^[a-f0-9]{64}$/.test(key) && Number.isFinite(expires) && expires > this.now() &&
-            (score === null || (Number.isInteger(score) && score >= 75 && score <= 100))) {
+            (score === null || (Number.isInteger(score) && score >= 0 && score <= 100))) {
           this.scores.set(key, { score, expires });
         }
       }

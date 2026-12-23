@@ -51,7 +51,7 @@ test('long topic and question merge different SciX searches and reject incidenta
   }
   assert.equal(queries.length, 2); // Same provider queries for both prompts.
   assert.ok(queries.every(q => q.includes('year:[2025 TO 2025]') && q.includes('property:refereed')));
-  assert.ok(queries[0].includes('(abs:"neutron star" OR abs:"pulsar")'));
+  assert.ok(queries[0].includes('(title:"neutron star" OR abstract:"neutron star" OR title:"pulsar" OR abstract:"pulsar")'));
 });
 
 test('reuse screened papers and fresh ADS pages but refresh local state and changed evidence', async () => {
@@ -60,7 +60,7 @@ test('reuse screened papers and fresh ADS pages but refresh local state and chan
   const paperRanking = model(({ papers }) => {
     if (!papers) return plan;
     screened.push(papers.map(p => p.title));
-    return papers.map(({ index, title }) => [index, title === 'Other' ? 20 : 95, [true, true], 0]);
+    return papers.map(({ index, title }) => [index, title === 'Other' ? 20 : 95, [true, title !== 'Other'], 0]);
   });
   paperRanking.now = () => now;
   const service = new SourceDiscoveryService({
@@ -109,12 +109,14 @@ test('parallel retrieval is bounded and preserves query order despite late respo
   assert.deepEqual((await pages).map(page => page.results[0].title), ['a','b','c','d']);
 });
 
-test('single candidate must clear threshold, every requirement and verifiable evidence', async () => {
+test('scores only order matches, with requirements and verifiable evidence still mandatory', async () => {
   const papers = [{ title: 'Gaia observations' }];
   const decision = { index: 0, score: 75, matches: [true, true], evidence: 0 };
-  for (const change of [{ score: 74 }, { matches: [false, true] }]) {
-    assert.deepEqual(await model(() => [{ ...decision, ...change }]).rank('topic', papers, { plan }), []);
+  for (const score of [0, 1, 55, 74, 75, 100]) {
+    const results = await model(() => [{ ...decision, score }]).rank('topic', papers, { plan });
+    assert.equal(results[0].relevanceScore, score);
   }
+  assert.deepEqual(await model(() => [{ ...decision, score: 100, matches: [false, true] }]).rank('topic', papers, { plan }), []);
   await assert.rejects(model(() => [{ ...decision, evidence: 'Invented' }]).rank('topic', papers, { plan }));
   for (const response of [[], [decision, decision], [{ ...decision, index: 1 }], [{ ...decision, matches: ['true', true] }]]) {
     await assert.rejects(model(() => response).rank('topic', papers, { plan }));
@@ -323,12 +325,12 @@ test('persistent decisions expire and contain no queries, abstracts or tokens', 
     authService: { async inferenceConfig() { return { model: selected, accessToken: 'secret' }; } },
     providerFactory: () => ({ async runTurn() {
       calls++;
-      return { text: JSON.stringify([[0, 95, [true], 0]]) };
+      return { text: JSON.stringify([[0, 0, [true], 0]]) };
     } }),
   }).rank('question', [{ title: 'Example', abstract }]);
   await run('private');
   assert.doesNotMatch(fs.readFileSync(cacheFile, 'utf8'), /secret|private|Example|question/);
-  assert.equal((await run('private')).length, 1);
+  assert.equal((await run('private'))[0].relevanceScore, 0);
   assert.equal(calls, 1);
   await run('changed');
   await run('changed', 'another');
@@ -422,7 +424,7 @@ test('short keywords bypass planning, preserve inline filters and still require 
   assert.equal(calls[0].question, 'Vela glitches');
   assert.deepEqual(calls[0].essential, ['Vela glitches']);
   assert.equal(requests.length, 1);
-  assert.match(requests[0], /full:"Vela" AND full:"glitches"/);
+  assert.ok(requests[0].includes('(title:"Vela glitches" OR abstract:"Vela glitches")'));
   assert.match(requests[0], /title:"Vela"/);
   assert.match(requests[0], /year:\[2025 TO 2025\]/);
   assert.deepEqual(result.results.map(p => p.title), ['Vela']);

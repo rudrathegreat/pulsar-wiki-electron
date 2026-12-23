@@ -103,35 +103,62 @@ function usefulTerms(value, maximum = 24) {
   return [...new Set(terms.filter(term => !stop.has(term)))].slice(0, maximum);
 }
 
-function retrievalTerms(classified) {
-  if (!classified.direct) return usefulTerms(classified.terms);
-  // Keep short scientific identifiers, without forcing a contiguous phrase.
-  const words = classified.terms.match(/[\p{L}\p{N}][\p{L}\p{N}+.-]*/gu) || [];
-  const terms = words.filter(word => !/^(a|an|the|and|on|of|in|for|with)$/i.test(word));
-  return terms.length ? terms : words;
+const astronomyNames = [
+  ['PTA', 'pulsar timing array'],
+  ['FRB', 'fast radio burst'],
+  ['MSP', 'millisecond pulsar'],
+].map(([short, long]) => ({ short, long, pattern: new RegExp('\\b(?:' + short + '|' + long + ')(s?)\\b', 'gi') }));
+
+function phraseVariants(value) {
+  const phrase = escapeQueryValue(value);
+  if (!phrase) return [];
+  // Substitute whole expressions in place, keeping survey names and modifiers attached.
+  const release = /\b(?:data release |dr\s*)(\d+(?:\.\d+)?)\b/gi;
+  let abbreviated = phrase.replace(release, 'DR$1');
+  let expanded = phrase.replace(release, 'Data Release $1');
+  for (const { short, long, pattern } of astronomyNames) {
+    abbreviated = abbreviated.replace(pattern, short + '$1');
+    expanded = expanded.replace(pattern, long + '$1');
+  }
+  return [phrase, abbreviated, expanded];
 }
 
-function buildArxivQuery(classified) {
+function topicClause(phrases, arxiv = false) {
+  const fields = arxiv ? ['ti', 'abs'] : ['title', 'abstract'];
+  const variants = new Map();
+  for (const phrase of phrases.flatMap(phraseVariants)) {
+    const key = phrase.toLowerCase();
+    if (!variants.has(key)) variants.set(key, phrase);
+  }
+  const alternatives = [...variants.values()].flatMap(phrase => fields.map(field => field + ':"' + phrase + '"'));
+  return alternatives.length ? '(' + alternatives.join(' OR ') + ')' : '';
+}
+
+function topicQuery(classified, arxiv = false) {
+  // Only a natural-language question without a plan needs a keyword fallback.
+  const terms = classified.intent === 'research-question'
+    ? usefulTerms(classified.terms) : [classified.terms];
+  return terms.map(term => topicClause([term], arxiv)).filter(Boolean).join(' AND ');
+}
+
+function buildArxivQuery(classified, plan) {
   const { filters } = classified;
   const clauses = [];
   if (classified.arxiv) clauses.push(`id:${escapeQueryValue(classified.arxiv)}`);
   else if (classified.doi) clauses.push(`doi:${escapeQueryValue(classified.doi)}`);
-  else if (filters.title?.length && classified.intent !== 'research-question') clauses.push(...filters.title.map(value => `ti:"${escapeQueryValue(value)}"`));
-  else {
-    const terms = retrievalTerms(classified);
-    if (terms.length) clauses.push(`all:(${terms.map(escapeQueryValue).join(' AND ')})`);
-  }
-  if (classified.intent === 'research-question') for (const value of filters.title || []) clauses.push(`ti:"${escapeQueryValue(value)}"`);
+  else if (plan) clauses.push(plan.queries[0].map(terms => topicClause(terms, true)).join(' AND '));
+  else clauses.push(topicQuery(classified, true));
+  for (const value of filters.title || []) clauses.push(`ti:"${escapeQueryValue(value)}"`);
   for (const value of filters.author || []) clauses.push(`au:"${escapeQueryValue(value)}"`);
   for (const value of filters.category || []) clauses.push(`cat:${escapeQueryValue(value)}`);
-  for (const value of filters.object || []) clauses.push(`all:"${escapeQueryValue(value)}"`);
+  for (const value of filters.object || []) clauses.push(topicClause([value], true));
   const year = filters.year?.[0];
   const from = year || filters.from?.[0];
   const to = year || filters.to?.[0];
   if (/^\d{4}$/.test(from || '') || /^\d{4}$/.test(to || '')) {
     clauses.push(`submittedDate:[${/^\d{4}$/.test(from || '') ? from : '1900'}01010000 TO ${/^\d{4}$/.test(to || '') ? to : '2999'}12312359]`);
   }
-  return clauses.join(' AND ') || 'all:pulsar';
+  return clauses.filter(Boolean).join(' AND ') || topicClause(['pulsar'], true);
 }
 
 function buildAdsQuery(classified, includeTerms = true) {
@@ -141,26 +168,19 @@ function buildAdsQuery(classified, includeTerms = true) {
   else if (classified.bibcode) clauses.push(`bibcode:"${escapeQueryValue(classified.bibcode)}"`);
   else if (classified.doi) clauses.push(`doi:"${escapeQueryValue(classified.doi)}"`);
   else if (classified.arxiv) clauses.push(`identifier:"arXiv:${escapeQueryValue(classified.arxiv)}"`);
-  else if (filters.title?.length && classified.intent !== 'research-question') clauses.push(...filters.title.map(value => `title:"${escapeQueryValue(value)}"`));
-  else {
-    const terms = retrievalTerms(classified);
-    if (terms.length) clauses.push(`(${terms.map(term => `full:"${escapeQueryValue(term)}"`).join(' AND ')})`);
-  }
-  if (!includeTerms || classified.intent === 'research-question') for (const value of filters.title || []) clauses.push(`title:"${escapeQueryValue(value)}"`);
+  else clauses.push(topicQuery(classified));
+  for (const value of filters.title || []) clauses.push(`title:"${escapeQueryValue(value)}"`);
   for (const value of filters.author || []) clauses.push(`author:"${escapeQueryValue(value)}"`);
   for (const value of filters.object || []) clauses.push(`object:"${escapeQueryValue(value)}"`);
   const year = filters.year?.[0];
   const from = year || filters.from?.[0];
   const to = year || filters.to?.[0];
   if (/^\d{4}$/.test(from || '') || /^\d{4}$/.test(to || '')) clauses.push(`year:[${from || '*'} TO ${to || '*'}]`);
-  return clauses.join(' AND ') || (includeTerms ? 'full:"pulsar"' : '');
+  return clauses.filter(Boolean).join(' AND ') || (includeTerms ? topicClause(['pulsar']) : '');
 }
 
 function scientificQueries(plan) {
-  return plan.queries.map(groups => groups.map(terms => {
-    const alternatives = terms.map(term => `abs:"${escapeQueryValue(term)}"`);
-    return alternatives.length === 1 ? alternatives[0] : `(${alternatives.join(' OR ')})`;
-  }).join(' AND '));
+  return [...new Set(plan.queries.map(groups => groups.map(terms => topicClause(terms)).join(' AND ')))];
 }
 
 // Take one rank at a time so a broad first query cannot exhaust the screening budget.
@@ -516,7 +536,7 @@ class SourceDiscoveryService {
     if (!['all', 'astronomy', 'physics', 'general'].includes(collection)) throw new Error('Choose a valid collection.');
     if (year !== '' && !/^\d{4}$/.test(String(year))) throw new Error('Publication year must have four digits.');
     if (minCitations !== '' && (!/^\d+$/.test(String(minCitations)) || !Number.isSafeInteger(Number(minCitations)))) throw new Error('Minimum citations must be a non-negative whole number.');
-    const clauses = [buildAdsQuery(query)];
+    const clauses = [];
     if (refereed !== 'all') clauses.push(`property:${refereed === 'refereed' ? 'refereed' : 'notrefereed'}`);
     if (collection !== 'all') clauses.push(`database:${collection}`);
     if (year !== '') clauses.push(`year:${year}`);
@@ -532,8 +552,6 @@ class SourceDiscoveryService {
     const rerank = !specific && Boolean(query.terms) && typeof this.paperRanking?.rank === 'function';
     const needsPlan = !specific && query.terms && !simple && typeof this.paperRanking?.plan === 'function';
     const route = specific ? 'specific' : needsPlan || query.intent === 'research-question' ? 'research' : 'keywords';
-    // Keep explicit title filters alongside the original terms on direct searches.
-    const searchQuery = rerank || needsPlan ? { ...query, intent: 'research-question', direct: simple } : query;
     let plan;
     if (needsPlan) {
       try {
@@ -548,8 +566,8 @@ class SourceDiscoveryService {
     const questionRoute = route === 'research' || rerank;
     const candidateRows = rerank || (questionRoute && sort !== 'default') ? MAX_RESULTS : Math.min(rows, MAX_RESULTS);
     if ((!sourceFilter || ['scix', 'ads', 'nasa-ads'].includes(sourceFilter)) && this.adsToken) {
-      const bases = plan ? scientificQueries(plan) : [buildAdsQuery(searchQuery)];
-      const userFilters = [plan && buildAdsQuery(query, false), ...clauses.slice(1)].filter(Boolean);
+      const bases = plan ? scientificQueries(plan) : [buildAdsQuery(query)];
+      const userFilters = [plan && buildAdsQuery(query, false), ...clauses].filter(Boolean);
       // The first floor(120 / query count) rows per page fit the round-robin budget.
       // Only exact title/abstract matches can reuse these provisional decisions.
       const onPage = page => {
@@ -569,8 +587,8 @@ class SourceDiscoveryService {
     }
     signal?.throwIfAborted();
     if (!requiresAds && (sourceFilter === 'arxiv' || (!sourceFilter && !settled.some(item => item.results.length)))) {
-      const arxivQuery = year === '' ? searchQuery : { ...searchQuery, filters: { ...searchQuery.filters, year: [String(year)] } };
-      const url = `${ARXIV_API}?search_query=${encodeURIComponent(buildArxivQuery(arxivQuery))}&start=0&max_results=${candidateRows}&sortBy=${sort === 'recent' && !questionRoute ? 'submittedDate' : 'relevance'}&sortOrder=descending`;
+      const arxivQuery = year === '' ? query : { ...query, filters: { ...query.filters, year: [String(year)] } };
+      const url = `${ARXIV_API}?search_query=${encodeURIComponent(buildArxivQuery(arxivQuery, plan))}&start=0&max_results=${candidateRows}&sortBy=${sort === 'recent' && !questionRoute ? 'submittedDate' : 'relevance'}&sortOrder=descending`;
       settled.push(await this.fetchText(url, { headers: { 'User-Agent': 'PulsarWiki/1.0 source discovery' }, signal }, 'arXiv')
         .then(parseArxivFeed).then(results => ({ source: 'arXiv', results })).catch(error => ({ source: 'arXiv', results: [], error: error.message })));
     }

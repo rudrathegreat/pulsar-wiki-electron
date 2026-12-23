@@ -493,4 +493,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-23 | Workspace / application | Fixed a freeze after search results appeared by indexing [ORCID matches](../public/orcid.js) once per lookup and [reusing the index](../agent/source-discovery.js). Added a [large collaboration test](../test/orcid.test.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update records the search freeze fix and the regression test based on the linked code.
+| 2026-12-23 | [[paper-search-algorithm]] | Restricted [topic retrieval](../agent/source-discovery.js) to titles and abstracts, preserved short phrases, expanded astronomy abbreviations and removed the [minimum relevance score](../agent/paper-ranking.js). [Query tests](../test/source-discovery.test.js) [Screening tests](../test/paper-ranking.test.js) |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update recorded the changes to paper retrieval and relevance scoring from the linked code and tests.

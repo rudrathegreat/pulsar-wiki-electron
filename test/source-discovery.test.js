@@ -100,7 +100,7 @@ test('provider queries retain structured ADS-style filters', () => {
   const query = classifyQuery('millisecond pulsar binaries author:"J. Smith" from:2020 to:2025 category:astro-ph.HE');
   const arxiv = buildArxivQuery(query);
   const ads = buildAdsQuery(query);
-  assert.match(arxiv, /all:\(millisecond AND pulsar AND binaries\)/);
+  assert.match(arxiv, /ti:"millisecond pulsar binaries" OR abs:"millisecond pulsar binaries"/);
   assert.match(arxiv, /au:"J\. Smith"/);
   assert.match(arxiv, /submittedDate:\[202001010000 TO 202512312359\]/);
   assert.match(ads, /author:"J\. Smith"/);
@@ -260,7 +260,7 @@ test('filter changes reuse the same question plan and sort within relevant paper
   assert.equal(planCalls, 1);
   assert.equal(filtered.route, 'research');
   assert.deepEqual(filtered.results.map(paper => paper.bibcode), ['relevant2', 'relevant1']);
-  assert.match(requests[2].get('q'), /abs:"pulsar glitches"/);
+  assert.match(requests[2].get('q'), /abstract:"pulsar glitches"/);
   for (const request of requests.slice(2)) {
     for (const filter of ['title:"pulsar"', 'database:astronomy', 'citation_count:[1 TO *]']) assert.ok(request.get('q').includes(filter));
     assert.equal(request.get('sort'), 'score desc');
@@ -306,7 +306,7 @@ test('query planning and title filters survive control changes', async () => {
   assert.equal(plans, 1);
   assert.equal(changed.route, 'research');
   assert.deepEqual(changed.results.map(paper => paper.bibcode), ['two', 'one']);
-  assert.match(calls[2].get('q'), /^abs:"pulsar" AND title:"pulsar"/);
+  assert.match(calls[2].get('q'), /abstract:"pulsar"\) AND title:"pulsar"/);
   assert.equal(calls[1].get('sort'), 'score desc');
 });
 
@@ -331,19 +331,19 @@ test('questions share a single route and short topics skip planning but retain r
   } });
   const review = await service.search('what is a pulsar? author:"Smith"', { filters: { collection: 'astronomy' } });
   assert.equal(calls.length, 2);
-  assert.match(calls[0].get('q'), /^abs:"pulsar"/);
+  assert.match(calls[0].get('q'), /title:"pulsar" OR abstract:"pulsar"/);
   for (const filter of ['author:"Smith"', 'property:refereed', 'database:astronomy']) assert.ok(calls[0].get('q').includes(filter));
   assert.equal(review.route, 'research');
   assert.equal(rankCalls, 1);
   const research = await service.search('how does timing noise affect pulsars?');
   assert.equal(calls.length, 4);
-  assert.match(calls[2].get('q'), /abs:"pulsar timing noise"/);
+  assert.match(calls[2].get('q'), /abstract:"pulsar timing noise"/);
   assert.equal(research.results[0].bibcode, 'two');
   assert.equal(rankCalls, 2);
   await service.search('pulsars');
   assert.equal(calls.length, 5);
   assert.equal(plans, 2);
-  assert.match(calls[4].get('q'), /full:"pulsars"/);
+  assert.match(calls[4].get('q'), /abstract:"pulsars"/);
   assert.equal(rankCalls, 3);
 });
 
@@ -364,7 +364,7 @@ test('arXiv uses original terms without a separate review route', async () => {
     async rank(question, papers) { return papers; },
   }, fetchImpl: async url => { query = new URL(String(url)).searchParams.get('search_query'); return new Response(ARXIV_FEED); } });
   const result = await service.search('what is a pulsar? source:arxiv', { filters: { refereed: 'all' } });
-  assert.match(query, /all:\(pulsar\)/);
+  assert.match(query, /ti:"pulsar" OR abs:"pulsar"/);
   assert.doesNotMatch(result.warnings.join(' '), /review search/);
   assert.equal(result.results.length, 1);
 });
@@ -543,4 +543,24 @@ test('related pages each citation group independently using ADS totals', async (
   assert.equal(calls.length, 3);
   assert.equal(calls[2].get('rows'), '5');
   await assert.rejects(service.related(paper.id, { group: 'invalid', start: '10' }), /Invalid/);
+});
+
+test('topic searches keep phrases whole and expand survey and pulsar aliases in both directions', () => {
+  for (const [long, short] of [
+    ['Gaia Data Release 4', 'Gaia DR4'], ['fast radio bursts', 'FRBs'],
+    ['pulsar timing array', 'PTA'], ['millisecond pulsar binaries', 'MSP binaries'],
+  ]) {
+    for (const input of [short, long]) {
+      const query = classifyQuery(input);
+      const ads = buildAdsQuery(query), arxiv = buildArxivQuery(query);
+      for (const phrase of [short, long]) {
+        assert.ok(ads.includes('title:"' + phrase + '"') && ads.includes('abstract:"' + phrase + '"'));
+        assert.ok(arxiv.includes('ti:"' + phrase + '"') && arxiv.includes('abs:"' + phrase + '"'));
+      }
+      assert.doesNotMatch(ads + arxiv, /full:|all:| AND /);
+    }
+  }
+  assert.equal(buildAdsQuery(classifyQuery('gaia data release 4')),
+    '(title:"gaia data release 4" OR abstract:"gaia data release 4" OR title:"gaia DR4" OR abstract:"gaia DR4")');
+  assert.equal(buildAdsQuery(classifyQuery('PSR J0437-4715')), '(title:"PSR J0437-4715" OR abstract:"PSR J0437-4715")');
 });

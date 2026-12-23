@@ -13,8 +13,8 @@
 When you submit a search, [Sources](../public/app.js) cancels the previous request, clears the old results and asks for up to 120 papers. The [search service](../agent/source-discovery.js) separates inline restrictions such as `year:2025` from the search terms.
 
 - **Specific paper** — A DOI, arXiv identifier, ADS bibcode, URL, fully quoted title or title-only filter bypasses AI planning and relevance screening. The provider supplies the matches.
-- **Short topic** ? Keyword searches of up to six words, such as *Vela glitches*, skip AI planning. The service runs a single search and screens the results using the original terms as one requirement.
-- **Question or longer topic** ? Questions, including short ones, and longer keyword searches use the planner. Both review requests and research questions follow the same process.
+- **Short topic** — Keyword searches of up to six words, such as *Vela glitches*, skip AI planning. The service keeps the words together as a phrase, runs one search and screens the results against the original topic.
+- **Question or longer topic** — Questions, including short ones, and longer keyword searches use the planner. Both review requests and research questions follow the same process.
 
 ## 2. Define what counts as relevant
 
@@ -24,7 +24,9 @@ For example, consider the question *What observational evidence links pulsar gli
 
 ## 3. Retrieve candidate papers
 
-The [SciX query builder](../agent/source-discovery.js) joins alternative terms within each group with OR and combines groups with AND. It applies inline restrictions and requests up to 50 records per query, so a direct topic search can screen up to 50 papers, running up to three requests concurrently. Matching non-empty SciX pages can be reused for five minutes.
+The [Sources query builder](../agent/source-discovery.js) searches only the title and abstract for topic matches in SciX and arXiv. For example, entering *gaia data release 4* searches for the complete phrase or *Gaia DR4* in either field. Numbered data releases, pulsar timing arrays (PTAs), fast radio bursts (FRBs) and millisecond pulsars (MSPs) expand in both directions.
+
+The [SciX search service](../agent/source-discovery.js) joins alternatives with OR. It uses AND between distinct planned concepts and to apply explicit filters such as author and year. Each query retrieves up to 50 papers. Up to three requests run concurrently. The app can reuse non-empty SciX pages for five minutes.
 
 The [retrieval service](../agent/source-discovery.js) can use arXiv when explicitly requested or when SciX returns no papers and no source was specified. It skips this fallback when the request requires ADS metadata such as refereed status or citation counts.
 
@@ -48,13 +50,7 @@ The [batch scheduler](../agent/paper-ranking.js) assigns the remaining papers to
 
 The [ranker](../agent/paper-ranking.js) sends the original question, requirements, titles and numbered abstract sentences to the selected model. Screening uses no full-text PDFs. It requests low reasoning effort and structured JSON. If the [provider](../agent/providers.js) rejects those options, the ranker can fall back to compact JSON and then to the model’s default reasoning effort.
 
-The [scoring rules](../agent/paper-ranking.js) apply independently to every paper. There is no quota per batch.
-
-| Score | Meaning | Outcome |
-|---|---|---|
-| 75–100 | Direct answer or directly applicable method | Eligible if all checks pass |
-| 55–74 | Supporting work | Excluded |
-| 0–54 | Weak, incidental, uncertain or unrelated evidence | Excluded |
+The [scoring rules](../agent/paper-ranking.js) assign each paper an integer from 0 to 100 for ordering only. There is no minimum score or quota. A supporting paper can appear below a direct answer even if its score is low.
 
 For an eligible paper, the [validator](../agent/paper-ranking.js) requires every essential requirement to be marked true and a valid evidence number. Zero selects the title. Positive integers select a sentence from the supplied abstract, starting at one. A reference to a missing sentence triggers recovery. The code checks that the selected text exists in that paper. The model judges whether the text supports the match.
 
@@ -79,4 +75,4 @@ Hover over the [completed search status](../public/app.js) to see total time, pl
 - [[index]]
 - [[log]]
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update documents direct topic searches, the shorter plan, eight screening workers and numbered evidence using the linked code and tests.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update documents phrase searches, astronomy abbreviations and ranking without a score cutoff using the linked code and tests.
