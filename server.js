@@ -163,7 +163,19 @@ async function runIngestJob(job) {
 }
 
 async function queueSourceIngest(files) {
-  await currentWorkspace().references.enrich(files || []);
+  const { references } = currentWorkspace();
+  const { content } = await references.enrich(files || []);
+  // Read after extraction so a manual rename made during upload takes precedence.
+  const names = sourceDisplayNames();
+  let changed = false;
+  for (const file of files || []) {
+    if (Object.hasOwn(names, file.name)) continue;
+    const title = (file.title?.trim() || bibtexText(references.entryFor(file.name, content)?.fields.title)).replace(/\s+/g, ' ');
+    if (!title || title === file.name) continue;
+    names[file.name] = title.slice(0, 255);
+    changed = true;
+  }
+  if (changed) saveSourceDisplayNames(names);
   const normalized = (files || []).filter(file => file?.name).map(file => ({
     name: safeBase(file.name),
     title: typeof file.title === 'string' ? file.title.slice(0, 500) : null,
@@ -557,6 +569,10 @@ function sourceDisplayNames() {
   try { return JSON.parse(fs.readFileSync(path.join(currentWorkspace().dataDir, 'source-display-names.json'), 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
 }
+function saveSourceDisplayNames(names) {
+  fs.mkdirSync(currentWorkspace().dataDir, { recursive: true });
+  fs.writeFileSync(path.join(currentWorkspace().dataDir, 'source-display-names.json'), JSON.stringify(names, null, 2));
+}
 app.delete('/api/raw/:file', requireLocalMutation, (req, res) => {
   const name = safeBase(req.params.file);
   const filePath = path.join(currentWorkspace().rawDir, name);
@@ -564,8 +580,7 @@ app.delete('/api/raw/:file', requireLocalMutation, (req, res) => {
   fs.unlinkSync(filePath);
   const names = sourceDisplayNames();
   delete names[name];
-  fs.mkdirSync(currentWorkspace().dataDir, { recursive: true });
-  fs.writeFileSync(path.join(currentWorkspace().dataDir, 'source-display-names.json'), JSON.stringify(names, null, 2));
+  saveSourceDisplayNames(names);
   res.json({ ok: true });
 });
 app.put('/api/raw/:file/display-name', requireLocalMutation, (req, res) => {
@@ -575,8 +590,7 @@ app.put('/api/raw/:file/display-name', requireLocalMutation, (req, res) => {
   if (!displayName || displayName.length > 255) return res.status(400).json({ error: 'Enter a display name of up to 255 characters.' });
   const names = sourceDisplayNames();
   names[name] = displayName;
-  fs.mkdirSync(currentWorkspace().dataDir, { recursive: true });
-  fs.writeFileSync(path.join(currentWorkspace().dataDir, 'source-display-names.json'), JSON.stringify(names, null, 2));
+  saveSourceDisplayNames(names);
   res.json({ ok: true });
 });
 
@@ -608,7 +622,8 @@ app.post('/api/upload', requireLocalMutation, async (req, res) => {
     await pipeline(req, fs.createWriteStream(temporary, { flags: 'wx' }));
     // Publish a completed upload exclusively; interruption cannot leave a partial immutable source.
     fs.linkSync(temporary, filePath);
-    return res.json({ ok: true, name, ingestJob: await queueSourceIngest([{ name }]) });
+    const ingestJob = await queueSourceIngest([{ name }]);
+    return res.json({ ok: true, name, displayName: sourceDisplayNames()[name] || name, ingestJob });
   } catch (error) {
     if (!res.headersSent && !res.destroyed) res.status(error.code === 'EEXIST' ? 409 : 500).json({ error: 'The source could not be saved without overwriting an existing file.' });
   } finally {

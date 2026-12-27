@@ -600,6 +600,13 @@ body {
   border-bottom-color: var(--focus) !important;
 }
 
+#sidebar .nav-item[data-page] > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #sidebar .nav-item[data-page] {
   width: calc(100% - 12px);
   margin-inline: 6px;

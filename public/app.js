@@ -449,9 +449,9 @@ function renderSidebarGroups(grouped) {
     const label = PILLAR_LABELS[+key] || `Group ${key}`;
     if (+key > 0) html += `<div class="nav-section-title">${escHtml(label)}</div>`;
     grouped[key].sort((left, right) => left.name.localeCompare(right.name)).forEach(page => {
-      html += `<button class="nav-item" type="button" data-page="${escHtml(page.name)}">
+      html += `<button class="nav-item" type="button" data-page="${escHtml(page.name)}" title="${escHtml(page.name)}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        ${escHtml(page.name)}
+        <span>${escHtml(page.name)}</span>
       </button>`;
     });
   });
@@ -2019,7 +2019,7 @@ function notifySourceAdded(file) {
   const title = document.createElement('strong');
   title.textContent = 'Source added';
   const detail = document.createElement('span');
-  detail.textContent = stripEmoji(file.name);
+  detail.textContent = stripEmoji(file.displayName || file.source?.title || file.name);
   const action = document.createElement('span');
   action.className = 'source-notification-action';
   action.textContent = 'Open in AI-assisted reading workspace →';
@@ -2426,8 +2426,7 @@ async function uploadFiles(files) {
         dom.uploadProgress.textContent = `Uploading ${stripEmoji(file.name)} - ${Math.round(p * 100)}%`;
       });
       latestJob = result.ingestJob || latestJob;
-      notifySourceAdded({ name: result.name || file.name });
-      notifySourceAdded({ name: result.name || file.name });
+      notifySourceAdded({ name: result.name || file.name, displayName: result.displayName });
     }
     dom.uploadProgress.textContent = 'Upload complete';
     await loadFiles();

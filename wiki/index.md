@@ -35,6 +35,8 @@ Source navigation: the wiki sidebar's Add sources button opens the Sources page.
 
 [[paper-search-algorithm]] explains how Sources retrieves candidates, checks evidence and displays one ranked list.
 
+[New sources](../server.js) use the paper title as their display name when available. The original filename stays unchanged.
+
 Sources starts with **All publications**, including preprints. The results heading shows how many papers are visible out of the ranked list when toolbar filters hide results. [Publication filter](../public/index.html) [Result counts](../public/app.js)
 
 Keyword searches of up to six words keep the phrase together, include known abbreviations and search titles and abstracts for up to 50 papers. Scores order matches without a minimum cutoff. Questions and longer topics use up to three SciX queries and three essential requirements. Up to eight workers screen up to 120 unique candidates in batches of ten using numbered evidence. Screening can start while SciX is still returning papers. Sources shows one final list in relevance order by default. Hover over the [completed search status](../public/app.js) for timings and cache use. Exact lookups bypass AI. [Search service](../agent/source-discovery.js) and [relevance checks](../agent/paper-ranking.js)
@@ -127,6 +129,6 @@ Ask AI uses the highlight to identify the subject of the question and looks for 
 All 41 wiki pages were updated to use the two-sentence declaration format. [[log]]
 
 ---
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-27*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-23. This update describes the default publication filter and visible result count using the linked Sources implementation.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-27. This update describes how the linked server code names new sources.

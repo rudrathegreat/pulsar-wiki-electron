@@ -255,6 +255,14 @@ test('server remembers selections and isolates simultaneous projects across APIs
   const uploaded = await fetch(url + '/api/upload', { method: 'POST', headers: { Cookie: cookie, Origin: url, 'X-PulsarWiki-Workspace': first.id, 'X-Filename': 'evidence.txt' }, body: 'immutable evidence' });
   assert.equal(uploaded.status, 200);
   const upload = await uploaded.json();
+  assert.equal(upload.displayName, 'evidence.txt');
+  fs.appendFileSync(path.join(firstPath, 'references.bib'), '\n@article{sample, title = {Timing \\&   Pulsars}, author = {Smith}, year = {2026}, file = {raw/sample.pdf}}\n');
+  const paper = await fetch(url + '/api/upload', { method: 'POST', headers: { Cookie: cookie, Origin: url, 'X-PulsarWiki-Workspace': first.id, 'X-Filename': 'sample.pdf' }, body: 'sample' });
+  assert.equal((await paper.json()).displayName, 'Timing & Pulsars');
+  const savedPaper = async () => (await (await request('/api/raw', { id: first.id })).json()).find(file => file.name === 'sample.pdf');
+  assert.equal((await savedPaper()).displayName, 'Timing & Pulsars');
+  assert.equal((await request('/api/raw/sample.pdf/display-name', { id: first.id, method: 'PUT', body: { displayName: 'My paper' } })).status, 200);
+  assert.equal((await savedPaper()).displayName, 'My paper');
   assert.equal(fs.readFileSync(path.join(firstPath, 'raw', 'evidence.txt'), 'utf8'), 'immutable evidence');
   assert.match(fs.readFileSync(path.join(firstPath, 'references.bib'), 'utf8'), /file = \{raw\/evidence.txt\}/);
   const references = await (await request('/api/references', { id: first.id })).json();
