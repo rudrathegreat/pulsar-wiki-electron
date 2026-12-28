@@ -1,6 +1,6 @@
 {
   "name": "llm-wiki-concept",
-  "version": "1.0.0",
+  "version": "0.2.0",
   "description": "PulsarWiki — local browser interface for the pulsar astronomy knowledge base",
   "homepage": "https://github.com/rudrathegreat/pulsar-wiki-electron",
   "main": "desktop/main.js",
@@ -53,7 +53,7 @@
       "target": "nsis"
     },
     "nsis": {
-      "artifactName": "PulsarWiki-Setup-${version}-${arch}.${ext}",
+      "artifactName": "PulsarWiki-Setup-v${version}-${arch}.${ext}",
       "createDesktopShortcut": true
     },
     "linux": {

@@ -503,4 +503,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-28 | AI providers | Added [Claude API support](../agent/claude.js) with separate [provider credentials](../agent/provider-settings.js), streaming replies and wiki tools. See [setup instructions](../README.md#anthropic-claude-api) and [Claude tests](../test/claude.test.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. The new entries describe the Gemini and Claude API integrations using the linked implementation and tests.
+| 2026-12-28 | Windows installer | Set the [app version and installer filename](../package.json) for PulsarWiki v0.2.0 x64 and updated the [desktop installation guide](../README.md#windows-desktop-app). |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This entry records the Windows installer version and filename changes from the linked configuration and guide.

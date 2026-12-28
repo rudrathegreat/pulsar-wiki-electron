@@ -4,7 +4,7 @@ PulsarWiki is a local app for source-backed research workspaces. It runs as a de
 
 ## Windows desktop app
 
-Run `PulsarWiki-Setup-<version>-<arch>.exe` and launch **PulsarWiki** from the Start menu or desktop shortcut. The installer includes Electron and the local server. Installed copies use projects you create or open from disk. To use the astronomy wiki in this checkout, create an empty `notebooks` folder in the checkout if it is missing, then select the checkout with **Open project**.
+Run `PulsarWiki-Setup-v<version>-<arch>.exe` and launch **PulsarWiki** from the Start menu or desktop shortcut. The installer includes Electron and the local server. Installed copies use projects you create or open from disk. To use the astronomy wiki in this checkout, create an empty `notebooks` folder in the checkout if it is missing, then select the checkout with **Open project**.
 
 From a Windows checkout with Node.js 22.12 or newer, use PowerShell:
 
