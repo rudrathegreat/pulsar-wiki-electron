@@ -1926,6 +1926,7 @@ body {
   letter-spacing: -0.03em;
 }
 
+.settings-shell [hidden] { display: none !important; }
 .settings-shell h3 { font-size: 16px; }
 .settings-shell > *:not(h2) { max-width: 520px; }
 

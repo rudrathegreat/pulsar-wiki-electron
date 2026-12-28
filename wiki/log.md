@@ -499,4 +499,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-27 | Sources | [Uploads and imports](../server.js) now use available paper titles as display names while preserving filenames and manual names. [Upload notifications](../public/app.js) show the display name once. [Workspace tests](../test/workspaces.test.js) |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-27. This update records the source naming and notification changes from the linked implementation and tests.
+| 2026-12-28 | AI providers | Added [Gemini support](../agent/gemini.js) and [provider selection](../agent/provider-settings.js) across workspaces. See [setup instructions](../README.md#choose-an-ai-provider) and [Gemini tests](../test/gemini.test.js). |
+
+| 2026-12-28 | AI providers | Added [Claude API support](../agent/claude.js) with separate [provider credentials](../agent/provider-settings.js), streaming replies and wiki tools. See [setup instructions](../README.md#anthropic-claude-api) and [Claude tests](../test/claude.test.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. The new entries describe the Gemini and Claude API integrations using the linked implementation and tests.

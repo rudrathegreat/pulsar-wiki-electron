@@ -2,6 +2,8 @@
 
 Welcome to the **Pulsar Astronomy Wiki**, a comprehensive knowledge base for pulsar science, observational tools, and relativistic physics.
 
+Choose Anthropic Claude, Google Gemini or ChatGPT in [Settings](../public/index.html) for AI requests across workspaces. See the [provider setup guide](../README.md#choose-an-ai-provider) for key storage and data sharing.
+
 File navigation: source citations and source lists open saved files in the reading workspace; wiki page references in pages and chat link to their pages and share the same link styling, including pulsar names containing plus signs and standalone references formatted as inline code.
 
 Related knowledge: the reading helper opens connection previews with the **Connect to related knowledge** button. Previews show concise AI-generated wiki page summaries with spacing below their titles, render Markdown and use wiki link styling for their titles.
@@ -129,6 +131,6 @@ Ask AI uses the highlight to identify the subject of the question and looks for 
 All 41 wiki pages were updated to use the two-sentence declaration format. [[log]]
 
 ---
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-27. This update describes how the linked server code names new sources.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This update lists the supported AI providers and links to their setup instructions.

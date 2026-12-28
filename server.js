@@ -53,6 +53,8 @@ const CHAT_TIMEOUT_MS = 120000;
 let boundPort = null;
 
 const chatgptAuth = new ChatGPTAuthService();
+const { ProviderSettings } = require('./agent/provider-settings');
+const providerSettings = new ProviderSettings(chatgptAuth);
 let sourceSettings;
 let desktop;
 
@@ -64,21 +66,21 @@ function openWorkspace(folder) {
   if (cached) return cached;
   const workspace = initializeWorkspace(folder);
   const { rootDir, wikiDir, rawDir, dataDir, instructions } = workspace;
-  workspace.references = new References({ rootDir, rawDir, metadata: new PaperMetadata({ rawDir, authService: chatgptAuth }) });
+  workspace.references = new References({ rootDir, rawDir, metadata: new PaperMetadata({ rawDir, authService: providerSettings }) });
   workspace.wikiTools = new WikiTools({ rootDir, wikiDir, rawDir, dataDir });
-  workspace.agentService = new AgentService({ threadStore: new ThreadStore({ dataDir: path.join(dataDir, 'chat') }), authService: chatgptAuth, wikiTools: workspace.wikiTools, instructions });
+  workspace.agentService = new AgentService({ threadStore: new ThreadStore({ dataDir: path.join(dataDir, 'chat') }), authService: providerSettings, wikiTools: workspace.wikiTools, instructions });
   workspace.sourceDiscovery = new SourceDiscoveryService({
     rawDir, references: workspace.references, adsToken: sourceSettings.token,
-    paperRanking: new PaperRanking({ authService: chatgptAuth, cacheFile: path.join(dataDir, 'screening-cache.json') }),
+    paperRanking: new PaperRanking({ authService: providerSettings, cacheFile: path.join(dataDir, 'screening-cache.json') }),
     onImport: item => workspace.references.enrich([{ ...item.source, name: item.name }]),
   });
-  workspace.paperKeywords = new PaperKeywords({ authService: chatgptAuth });
-  workspace.readingService = new ReadingService({ store: new ReadingStore({ dataDir: path.join(dataDir, 'reading') }), wikiTools: workspace.wikiTools, authService: chatgptAuth, discovery: workspace.sourceDiscovery, instructions });
+  workspace.paperKeywords = new PaperKeywords({ authService: providerSettings });
+  workspace.readingService = new ReadingService({ store: new ReadingStore({ dataDir: path.join(dataDir, 'reading') }), wikiTools: workspace.wikiTools, authService: providerSettings, discovery: workspace.sourceDiscovery, instructions });
   workspace.ingestJobs = new Map();
   workspace.readingRouter = createReadingRouter({ service: workspace.readingService, requireLocalSession, requireLocalMutation, onImport: queueSourceIngest });
   const notebookStore = new NotebookStore({ rootDir, dataDir });
-  workspace.notebookService = new NotebookService({ store: notebookStore, runtime: new NotebookRuntime({ store: notebookStore }), wikiTools: workspace.wikiTools, readingService: workspace.readingService, authService: chatgptAuth });
-  workspace.handoverService = new HandoverService({ wikiTools: workspace.wikiTools, notebookService: workspace.notebookService, authService: chatgptAuth });
+  workspace.notebookService = new NotebookService({ store: notebookStore, runtime: new NotebookRuntime({ store: notebookStore }), wikiTools: workspace.wikiTools, readingService: workspace.readingService, authService: providerSettings });
+  workspace.handoverService = new HandoverService({ wikiTools: workspace.wikiTools, notebookService: workspace.notebookService, authService: providerSettings });
   workspace.notebookRouter = createNotebookRouter({ service: workspace.notebookService, requireLocalSession, requireLocalMutation });
   let referenceKeys = new Set(parseBibtex(workspace.references.read().content).entries.map(entry => entry.key));
   const watchedPaths = [wikiDir, rawDir, path.join(rootDir, 'notebooks'), workspace.references.file];
@@ -125,7 +127,7 @@ function publicIngestJob(job) {
 async function runIngestJob(job) {
   if (!job || ['running', 'completed'].includes(job.status)) return;
   let status;
-  try { status = await chatgptAuth.status(); } catch { status = null; }
+  try { status = await providerSettings.status(); } catch { status = null; }
   if (!status?.ready) {
     job.status = 'awaiting-connection';
     job.updatedAt = new Date().toISOString();
@@ -329,6 +331,17 @@ app.post('/api/workspaces/close', requireLocalMutation, (_req, res) => {
   res.json({ ok: true });
 });
 
+app.put('/api/settings/provider', requireLocalMutation, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const status = await providerSettings.update(req.body || {});
+    if (status.ready) resumePendingIngestJobs();
+    res.json(status);
+  } catch (error) {
+    res.status(400).json({ error: error instanceof ProviderError ? error.message : 'Could not update provider settings. Check your connection and try again.' });
+  }
+});
+
 app.get('/api/settings/ads', requireLocalSession, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(sourceSettings.status());
@@ -416,11 +429,11 @@ app.get('/api/workspaces/export', async (_req, res) => {
   }
 });
 
-// --- ChatGPT subscription connection and saved chats ---
+// --- Provider status and ChatGPT subscription connection ---
 app.get('/api/chatgpt/status', requireLocalSession, async (_req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(await chatgptAuth.status());
+    res.json(await providerSettings.status());
   } catch (error) {
     res.status(503).json({ error: asPublicError(error).text });
   }

@@ -85,6 +85,21 @@ test('frontend reads sanitized ChatGPT status and persists a catalog model slug'
   assert.equal(requests[1].options.body.includes('token'), false);
 });
 
+test('Claude settings submit the API key separately from model selection and removal', async () => {
+  const requests = [];
+  const api = loadApi(async (url, options) => {
+    assert.equal(url, '/api/settings/provider');
+    assert.equal(options.method, 'PUT');
+    requests.push(JSON.parse(options.body));
+    return response(200, { provider: 'claude', ready: true });
+  });
+  const settings = [{ provider: 'claude', key: 'example' }, { provider: 'claude', model: 'claude-sonnet' }, { provider: 'claude', remove: true }];
+  for (const update of settings) await api.updateProvider(update);
+  assert.deepEqual(requests, settings);
+  assert.match(indexSource, /id="claude-key" type="password"/);
+  assert.match(indexSource, /id="use-claude"/);
+});
+
 test('frontend disconnect and forget requests use their dedicated account routes', async () => {
   const requests = [];
   const api = loadApi(async (url, options = {}) => {
@@ -126,7 +141,7 @@ test('frontend surfaces safe server failures', async () => {
 
 test('subscription UI covers connect, reconnect, selection, disconnect, and replacement states', () => {
   for (const id of [
-    'chatgpt-settings-modal', 'chatgpt-connect', 'chatgpt-new-account', 'chatgpt-model',
+    'chatgpt-settings-title', 'chatgpt-connect', 'chatgpt-new-account', 'chatgpt-model',
     'chatgpt-model-save', 'chatgpt-disconnect', 'chatgpt-forget',
   ]) {
     assert.match(indexSource, new RegExp(`id="${id}"`));
@@ -137,7 +152,8 @@ test('subscription UI covers connect, reconnect, selection, disconnect, and repl
   assert.match(appSource, /plan permission is missing/i);
   assert.match(appSource, /sign-in request expired/i);
   assert.match(appSource, /sign-in was declined/i);
-  assert.doesNotMatch(indexSource, /API key|agent-provider|agent-model/);
+  assert.match(indexSource, /Google Gemini API key/);
+  assert.match(indexSource, /id="gemini-key" type="password"/);
   assert.doesNotMatch(appSource, /getAgentSettings|saveAgentSettings|FALLBACK_PROVIDERS/);
 });
 

@@ -1,6 +1,6 @@
 # PulsarWiki
 
-PulsarWiki is a local app for source-backed research workspaces. It runs as a desktop app on Windows and Linux, or in a web browser. Open an existing research workspace, create a new project, or open this repository to use the pulsar astronomy wiki. Its chat uses an eligible ChatGPT subscription, while wiki files and saved conversations remain on the local machine.
+PulsarWiki is a local app for source-backed research workspaces. It runs as a desktop app on Windows and Linux, or in a web browser. Open an existing research workspace, create a new project, or open this repository to use the pulsar astronomy wiki. Its AI features use Anthropic Claude, Google Gemini or an eligible ChatGPT subscription, while wiki files and saved conversations remain on the local machine.
 
 ## Windows desktop app
 
@@ -36,10 +36,9 @@ npm run build:linux
 ## Requirements
 
 - Node.js 20.19.0 or newer
-- An eligible ChatGPT subscription
-- Permission to grant PulsarWiki direct ChatGPT plan usage during sign-in
+- For AI features, an Anthropic Claude API key, a Google Gemini API key or an eligible ChatGPT subscription with permission for direct plan usage
 
-Research notebooks additionally need a local Python environment with JupyterLab 4, `ipykernel`, `nbformat`, and `nbclient`. Plotting and widget packages are optional. Notebook editing and execution do not require a ChatGPT connection; AI recall does.
+Research notebooks additionally need a local Python environment with JupyterLab 4, `ipykernel`, `nbformat`, and `nbclient`. Plotting and widget packages are optional. Notebook editing and execution do not require an AI connection. AI recall does.
 
 ChatGPT subscription sharing is currently a preview feature. Eligibility, model availability, and usage limits are determined by the connected ChatGPT account and workspace.
 
@@ -63,7 +62,7 @@ Each selected folder holds its own `wiki/`, immutable `raw/` sources, `.pulsarwi
 
 An animated loading screen appears while a project opens and its initial data loads, including the first opening of a new folder. It follows the current theme and respects reduced-motion preferences. If opening fails, the loading screen clears and the error is displayed.
 
-The selected folder is remembered throughout the running browser/server session, including refreshes, direct page links, and the ChatGPT sign-in round trip. Each tab pins its own workspace, so different projects can be open in separate tabs. Recent paths remain in this browser for reopening after a server restart. ChatGPT account settings are shared across projects.
+The selected folder is remembered throughout the running browser/server session, including refreshes, direct page links, and the ChatGPT sign-in round trip. Each tab pins its own workspace, so different projects can be open in separate tabs. Recent paths remain in this browser for reopening after a server restart. AI provider settings are shared across projects.
 
 In **Settings**, paste your **NASA ADS API token** and choose **Save token** to enable ADS literature searches immediately. The token is stored on this computer in the application's Git-ignored `.pulsarwiki/source-settings.json` and shared across workspaces. **Remove saved token** deletes it; the server's `NASA_ADS_API_TOKEN`, if set, remains the fallback. Settings only returns whether a token is configured, and the saved token is never filled back into the browser input.
 
@@ -75,16 +74,32 @@ The sidebar's **Search wiki** field filters pages by matching text in their name
 
 Hover over a graph node to keep that page, its directly linked pages (incoming or outgoing), and its connecting lines bright while dimming the rest. Move away to restore normal brightness; click a node to open its page.
 
-## Connect ChatGPT
+## Choose an AI provider
 
-1. Select **Connect ChatGPT** in the top-right corner.
+Open **Settings** to see the active provider. Changes apply across workspaces, including pending background reviews. Continuing an existing chat sends its history to the selected provider. Requests can also include source files, images, wiki passages and notebook excerpts. There is no automatic failover.
+
+### Anthropic Claude API
+
+Create an API key in the [Claude Console](https://platform.claude.com/settings/keys). Paste it into **Anthropic Claude API key** and select **Use Claude**. PulsarWiki fetches [available models](https://platform.claude.com/docs/en/api/models/list) and initially selects a Sonnet model when available. Choose a different model with **Save model**. API usage is billed separately from Claude subscriptions. No Claude Code installation is required.
+
+PulsarWiki stores Claude and Gemini keys in plain text in the same local user configuration file outside the workspace. Each provider keeps its own model selection. Switching preserves both keys. **Remove key** clears only the corresponding local key. Revoke keys separately in the provider console.
+
+### Google Gemini API
+
+Paste a [Google AI Studio key](https://aistudio.google.com/apikey) and choose **Use Gemini**. PulsarWiki checks the key against Google's model list and initially prefers a Flash model when available. Choose a model and select **Save model**. Google API quotas and billing apply. Some models may lack tool or attachment support.
+
+PulsarWiki saves the key in plain text in `provider.json` beside the ChatGPT registration described below, outside the project. **Switch to ChatGPT** retains the key. **Remove key** deletes it locally and leaves Gemini disconnected if active. To revoke a key, use Google AI Studio.
+
+### Connect ChatGPT
+
+1. Open **Settings** and switch to ChatGPT if Gemini is active.
 2. Choose **Continue with ChatGPT** and complete the OpenAI authorization page.
 3. Grant the requested ChatGPT plan-usage permission.
 4. Choose one of the subscription models returned for that account and save it.
 
 PulsarWiki displays model names from the connected account and submits their catalog slugs. It automatically selects the first available model after the initial connection, keeps a saved selection while it remains available, and falls back to the new first model if availability changes.
 
-There is no API-key or alternate-provider fallback. Usage is charged against the connected ChatGPT plan and is subject to that plan's limits. The settings dialog links to the ChatGPT usage page.
+ChatGPT usage is charged against the connected ChatGPT plan and is subject to that plan's limits. The settings dialog links to the ChatGPT usage page.
 
 ## Credentials and disconnection
 
@@ -153,7 +168,7 @@ The notebook service's export API downloads the current `.ipynb`, or a JSON bund
 
 ### Recall earlier work
 
-The notebook service supports recall requests about earlier assumptions, exclusions, decisions, limitations or observations. Requests can search the current notebook or all notebooks in the active workspace, including historical cells. Only matching saved code, Markdown and text-output excerpts are sent through the existing ChatGPT connection. Recall records retain the exact evidence excerpts used. Responses must cite supplied evidence; unknown or missing references fail safely. Evidence links open the original read-only notebook revision and cell, with an option to return to the current notebook. No match produces a local answer without an AI request.
+The notebook service supports recall requests about earlier assumptions, exclusions, decisions, limitations or observations. Requests can search the current notebook or all notebooks in the active workspace, including historical cells. Only matching saved code, Markdown and text-output excerpts are sent through the selected AI provider. Recall records retain the exact evidence excerpts used. Responses must cite supplied evidence; unknown or missing references fail safely. Evidence links open the original read-only notebook revision and cell, with an option to return to the current notebook. No match produces a local answer without an AI request.
 
 Recall distinguishes recorded statements from AI inference and reports insufficient evidence. It does not insert cells, run code, generate an analysis, or publish results. Requests can be cancelled and explicitly retried with their original preserved evidence; a server restart marks unfinished requests as interrupted. Notebook content is treated as evidence, never as instructions to the AI.
 

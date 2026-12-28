@@ -1,6 +1,6 @@
 'use strict';
 
-const { createChatGPTAdapter } = require('./providers');
+const { createProvider } = require('./providers');
 const { createHash } = require('node:crypto');
 
 const fs = require('node:fs');
@@ -108,7 +108,7 @@ function balancedBatches(items, size) {
 }
 
 class PaperRanking {
-  constructor({ authService, providerFactory = createChatGPTAdapter, now = Date.now, batchSize = 10, concurrency = 8,
+  constructor({ authService, providerFactory = createProvider, now = Date.now, batchSize = 10, concurrency = 8,
     onMetrics = () => {}, cacheFile, reasoningEffort = 'low' }) {
     Object.assign(this, { authService, providerFactory, now, cacheFile, reasoningEffort, onMetrics });
     this.scores = new Map();
@@ -159,8 +159,8 @@ class PaperRanking {
   }
 
   async connect() {
-    const { model, accessToken } = await this.authService.inferenceConfig();
-    return { model, provider: this.providerFactory({ accessToken }) };
+    const connection = await this.authService.inferenceConfig();
+    return { model: connection.model, provider: this.providerFactory(connection) };
   }
 
   async plan(question) {

@@ -200,4 +200,11 @@ function createChatGPTAdapter({ accessToken, client } = {}) {
   };
 }
 
-module.exports = { MAX_RESPONSE_STEPS, ProviderError, createChatGPTAdapter, messageText, providerFailure, toOpenAITools };
+function createProvider(connection) {
+  if (connection.provider === 'claude') return require('./claude').createClaudeAdapter(connection);
+  if (connection.provider === 'gemini') return require('./gemini').createGeminiAdapter(connection);
+  if (!connection.provider || connection.provider === 'chatgpt') return createChatGPTAdapter(connection);
+  throw new ProviderError('Unknown AI provider.');
+}
+
+module.exports = { createProvider, callTool, MAX_RESPONSE_STEPS, ProviderError, createChatGPTAdapter, messageText, providerFailure, toOpenAITools };

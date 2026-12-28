@@ -179,7 +179,7 @@ test('agent uses only ChatGPT OAuth configuration, streams, and keeps the instru
     { name: 'read_wiki_page', status: 'started', subject: 'pulsar-timing' },
     { name: 'read_wiki_page', status: 'completed', subject: 'pulsar-timing' },
   ]);
-  assert.deepEqual(adapterCalls[0].connection, { accessToken: 'oauth-access' });
+  assert.deepEqual(adapterCalls[0].connection, { accessToken: 'oauth-access', model: 'subscription-model' });
   assert.equal(adapterCalls[0].input.model, 'subscription-model');
   assert.match(adapterCalls[0].input.instructions, /^snapshot A\n\n## Local wiki tool protocol/);
   assert.match(adapterCalls[0].input.instructions, /link each reference to an existing wiki page using \[\[page-name\]\]/);
