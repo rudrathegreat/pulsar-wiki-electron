@@ -69,8 +69,10 @@ function postProcessHtml(html, expressions = []) {
 
 function renderMd(content) {
   const protectedContent = protectLatex(preprocessMd(content));
+  const html = postProcessHtml(marked.parse(protectedContent.text), protectedContent.expressions);
+  if (typeof document === 'undefined' || !state.rawFiles?.some(file => file.displayName && file.displayName !== file.name)) return html;
   const template = document.createElement('template');
-  template.innerHTML = postProcessHtml(marked.parse(protectedContent.text), protectedContent.expressions);
+  template.innerHTML = html;
   const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode;
@@ -196,9 +198,9 @@ const api = {
   },
   async getWikiList() { return readJsonResponse(await workspaceFetch('/api/wiki'), 'Wiki'); },
   async getWikiPage(name) { return readJsonResponse(await workspaceFetch(`/api/wiki/${encodeURIComponent(name)}`), 'Wiki page'); },
-  async saveWikiPage(name, content) {
+  async saveWikiPage(name, content, base) {
     return readJsonResponse(await workspaceFetch(`/api/wiki/${encodeURIComponent(name)}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }),
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, base }),
     }), 'Wiki page');
   },
   async createWikiPage(name, title) {
@@ -477,9 +479,64 @@ function updateWikiHistory(page, mode) {
   updateAppHistory(wikiPath(page), mode);
 }
 
-async function openPage(name, { historyMode = 'push', matchRange } = {}) {
+function mountWikiEditor(page, content, status) {
+  let base = content, draft = content, timer, pending;
+  const dirty = () => draft !== base || Boolean(pending);
+  async function flush() {
+    clearTimeout(timer);
+    if (pending) return pending;
+    if (draft === base) { status.textContent = ''; return true; }
+    status.textContent = 'Saving…';
+    pending = (async () => {
+      try {
+        while (draft !== base) {
+          const snapshot = draft;
+          await api.saveWikiPage(page, snapshot, base);
+          base = snapshot;
+        }
+        status.textContent = 'Saved';
+        return true;
+      } catch (error) {
+        status.textContent = 'Unsaved · ' + error.message + ' Click to retry.';
+        return false;
+      } finally { pending = null; }
+    })();
+    return pending;
+  }
+  status.onclick = flush;
+  const editor = window.WikiEditor(dom.wikiBody, content, {
+    pages: () => state.wikiPages,
+    change(value, choosing) {
+      draft = value;
+      clearTimeout(timer);
+      status.textContent = dirty() ? 'Editing…' : '';
+      if (!choosing) timer = setTimeout(flush, 650);
+    },
+    save: flush,
+  });
+  return { ...editor, dirty, flush, content: () => draft };
+}
+
+window.flushWiki = async () => {
+  if (state.inline?.dirty() && !await state.inline.flush()) throw new Error('Save your wiki edits before switching projects.');
+};
+window.addEventListener?.('beforeunload', event => {
+  if (!state.inline?.dirty()) return;
+  void state.inline.flush();
+  event.preventDefault();
+  event.returnValue = true;
+});
+
+async function openPage(name, { historyMode = 'push', matchRange, focusEnd = false } = {}) {
   const page = normalizeWikiPageName(name);
   if (!page) return;
+  if (state.inline?.dirty() && !await state.inline.flush()) {
+    showPanel('wiki', { historyMode: 'none' });
+    return;
+  }
+  state.inline?.destroy();
+  state.inline = null;
+  const load = state.wikiLoad = Symbol();
   updateWikiHistory(page, historyMode);
   showPanel('wiki', { historyMode: 'none' });
   highlightSidebarItem(page);
@@ -488,22 +545,41 @@ async function openPage(name, { historyMode = 'push', matchRange } = {}) {
   dom.wikiBody.innerHTML = '<div class="wiki-loading">Loading...</div>';
   try {
     const data = await api.getWikiPage(page);
-    if (state.currentPage !== page || state.panel !== 'wiki') return;
-    dom.wikiBody.innerHTML = `<div class="md-body">${renderWikiPageMd(page, data.content)}</div>`;
-    typesetMath(dom.wikiBody);
+    if (state.wikiLoad !== load || state.currentPage !== page || state.panel !== 'wiki') return;
+    dom.wikiBody.replaceChildren();
+    const status = document.createElement('button');
+    status.className = 'wiki-save-status';
+    status.setAttribute('aria-live', 'polite');
+    if (window.WikiEditor && page !== 'log') {
+      state.inline = mountWikiEditor(page, data.content, status);
+    } else {
+      dom.wikiBody.innerHTML = `<div class="md-body">${renderWikiPageMd(page, data.content)}</div>`;
+      typesetMath(dom.wikiBody);
+    }
     const editAction = document.createElement('button');
-    editAction.type = 'button'; editAction.className = 'btn wiki-edit-action'; editAction.textContent = 'Edit';
-    editAction.addEventListener('click', () => editWikiPage(page, data.content, editAction, notebookAction));
+    editAction.type = 'button'; editAction.className = 'btn wiki-edit-action'; editAction.textContent = 'Markdown';
+    editAction.addEventListener('click', async () => {
+      if (state.inline && !await state.inline.flush()) return;
+      if (editAction.isConnected) editWikiPage(page, state.inline?.content() ?? data.content, editAction, notebookAction);
+    });
     const notebookAction = document.createElement('button');
     notebookAction.type = 'button'; notebookAction.className = 'btn wiki-notebook-action'; notebookAction.textContent = 'Add page reference to notebook';
     notebookAction.addEventListener('click', () => window.ResearchNotebooks?.transfer({ kind: 'wiki', page }));
-    dom.wikiBc.append(editAction, notebookAction);
+    dom.wikiBc.append(status, editAction, notebookAction);
     window.ActiveReading?.backlinks(page, dom.wikiBody);
-    dom.wikiBody.querySelectorAll('a.wiki-link').forEach(link => link.addEventListener('click', event => {
+    dom.wikiBody.onclick = event => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.shiftKey || event.altKey || event.ctrlKey) return;
+      const link = event.target.closest('a[href]');
+      if (!link || !link.closest('.md-body')) return;
+      const page = wikiPageFromPath(link.getAttribute('href'));
+      if (!page && !link.closest('.wiki-inline')) return;
+      if (!page && !/^https?:\/\//i.test(link.getAttribute('href'))) return;
       event.preventDefault();
-      openPage(link.dataset.page);
-    }));
+      if (page) openPage(page);
+      else window.open(link.href, '_blank', 'noopener,noreferrer');
+    };
     $('panel-wiki').scrollTop = 0;
+    if (focusEnd) state.inline?.focusEnd();
     if (matchRange) revealWikiFindMatch(dom.wikiBody.querySelector('.md-body'), page, data.content, matchRange);
   } catch (error) {
     if (state.currentPage !== page || state.panel !== 'wiki') return;
@@ -631,7 +707,7 @@ function editWikiPage(page, content, editAction, notebookAction) {
     save.disabled = cancel.disabled = previewButton.disabled = editor.disabled = true;
     status.textContent = 'Saving...';
     try {
-      await api.saveWikiPage(page, editor.value);
+      await api.saveWikiPage(page, editor.value, content);
       if (state.currentPage === page && form.isConnected) {
         gutter.destroy();
         await openPage(page, { historyMode: 'none' });
@@ -2428,7 +2504,10 @@ async function uploadFiles(files) {
 }
 
 // Create a page directly in the wiki pane.
-$('btn-new-page').onclick = () => {
+$('btn-new-page').onclick = async () => {
+  if (state.inline?.dirty() && !await state.inline.flush()) return;
+  state.inline?.destroy();
+  state.inline = null;
   showPanel('wiki', { historyMode: 'none' });
   state.currentPage = null;
   highlightSidebarItem(null);
@@ -2462,7 +2541,7 @@ $('btn-new-page').onclick = () => {
       return;
     }
     if (project !== workspaceId) return;
-    if (form.isConnected && state.panel === 'wiki') void openPage(name);
+    if (form.isConnected && state.panel === 'wiki') void openPage(name, { focusEnd: true });
     try {
       const pages = await api.getWikiList();
       if (project === workspaceId) buildSidebar(pages);
@@ -2502,7 +2581,15 @@ async function refreshWiki() {
   const pages = await api.getWikiList();
   buildSidebar(pages);
   // Refresh current page if open
-  if (state.panel === 'wiki' && state.currentPage && !document.getElementById('wiki-page-editor')) openPage(state.currentPage, { historyMode: 'none' });
+  if (state.panel !== 'wiki' || !state.currentPage || document.getElementById('wiki-page-editor')) return;
+  const editor = state.inline;
+  if (editor) {
+    if (editor.dirty()) return;
+    const latest = await api.getWikiPage(state.currentPage);
+    if (editor !== state.inline || editor.dirty() || editor.content() === latest.content ||
+        state.panel !== 'wiki' || document.getElementById('wiki-page-editor')) return;
+  }
+  openPage(state.currentPage, { historyMode: 'none' });
 }
 
 // ── Utility ────────────────────────────────────────────────────────

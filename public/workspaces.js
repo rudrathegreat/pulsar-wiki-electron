@@ -52,6 +52,7 @@
     $('workspace-error').textContent = ''; $('workspace-status').hidden = true;
     $('workspace-create-error').hidden = true;
     try {
+      await window.flushWiki?.();
       if (info?.active) await window.ResearchNotebooks?.prepareToLeave();
       const result = await post(creation ? '/api/workspaces/create' : '/api/workspaces/open', creation || { path });
       workspaceId = result.active.id;
@@ -121,6 +122,7 @@
   $('workspace-change').addEventListener('click', browse);
   $('workspace-close').addEventListener('click', async () => {
     try {
+      await window.flushWiki?.();
       await window.ResearchNotebooks?.prepareToLeave();
       await post('/api/workspaces/close', {});
       sessionStorage.setItem('pw-workspace', 'closed'); location.assign('/');

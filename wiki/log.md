@@ -517,4 +517,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-29 | Sidebar | Matched the bibliography hover highlight to wiki pages in the [sidebar stylesheet](../public/style.css). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update records the sidebar hover change from the application stylesheet.
+| 2026-12-29 | Wiki editor | Added [inline editing and slash commands](../editor/wiki-editor.js), [Markdown conversion](../editor/markdown.mjs) and [autosave](../public/app.js) with [conflict detection](../server.js). |
+
+| 2026-12-29 | Windows build | Built the unsigned [v0.2.2 x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe) with the inline editor and verified its SHA-512 checksum against the [build metadata](../dist/v0.2.2/latest.yml). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update records the Windows build and checks against the packaged files and release metadata.

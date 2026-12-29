@@ -1,0 +1,132 @@
+import MarkdownIt from 'markdown-it';
+import { Schema } from 'prosemirror-model';
+import { schema as basic, MarkdownParser, MarkdownSerializer, defaultMarkdownParser, defaultMarkdownSerializer } from 'prosemirror-markdown';
+
+const nodes = basic.spec.nodes;
+const marks = basic.spec.marks;
+export const schema = new Schema({
+  nodes: nodes.update('heading', { ...nodes.get('heading'), content: 'inline*' })
+    .update('list_item', { ...nodes.get('list_item'), attrs: { checked: { default: null } } })
+    .update('image', { ...nodes.get('image'), toDOM: node => ['span', node.attrs.alt || 'Image'] })
+    .append({
+      formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
+      source_block: { group: 'block', content: 'text*', marks: '', code: true, defining: true, toDOM: () => ['pre', 0] },
+    }),
+  marks: marks.update('link', {
+    ...marks.get('link'),
+    toDOM({ attrs: { href, title } }) {
+      return ['a', { href: /^(?:https?:\/\/|\/(?!\/))/i.test(href) ? href : null, title, rel: 'noopener noreferrer' }, 0];
+    },
+  }).append({ strike: { parseDOM: [{ tag: 'del' }, { tag: 's' }], toDOM: () => ['del', 0] } }),
+});
+
+const md = new MarkdownIt('commonmark', { html: false }).enable(['table', 'strikethrough']);
+export const inlineSyntax = /(\[\[[^\]\n]+\]\]|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\n\\])+(?<!\s)\$)/;
+md.inline.ruler.before('escape', 'formula', (state, silent) => {
+  if (!'[$\\'.includes(state.src[state.pos])) return false;
+  const match = inlineSyntax.exec(state.src.slice(state.pos));
+  if (!match || match.index) return false;
+  if (!silent) state.push('formula', '', 0).content = match[0];
+  state.pos += match[0].length;
+  return true;
+});
+
+// Keep display math together even when LaTeX resembles a Markdown list or rule.
+md.block.ruler.before('fence', 'display_math', (state, start, end, silent) => {
+  const line = state.getLines(start, start + 1, 0, false).trim();
+  const close = line.startsWith('$$') ? '$$' : line.startsWith('\\[') ? '\\]' : null;
+  if (!close) return false;
+  let last = start;
+  while (last < end && !state.getLines(last, last + 1, 0, false).trim().slice(last === start ? 2 : 0).endsWith(close)) last++;
+  if (last === end) return false;
+  if (!silent) {
+    const token = state.push('source_block', '', 0);
+    token.map = [start, last + 1];
+    token.content = state.getLines(start, last + 1, state.blkIndent, false);
+    state.line = last + 1;
+  }
+  return true;
+});
+
+const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
+  ...defaultMarkdownParser.tokens,
+  softbreak: { node: 'hard_break' },
+  s: { mark: 'strike' },
+  formula: { node: 'formula', getAttrs: token => ({ source: token.content }) },
+  source_block: { block: 'source_block', noCloseToken: true },
+  list_item: { block: 'list_item', getAttrs(token, tokens, i) {
+    const first = tokens[i + 1]?.type === 'paragraph_open' && tokens[i + 2]?.children?.[0];
+    const task = first && first.type === 'text' && /^\[([ xX])\](?: |$)/.exec(first.content);
+    if (!task) return {};
+    first.content = first.content.slice(task[0].length);
+    return { checked: task[1] !== ' ' };
+  } },
+});
+
+const serializer = new MarkdownSerializer({
+  ...defaultMarkdownSerializer.nodes,
+  formula(state, node) { state.write(node.attrs.source); },
+  source_block(state, node) { state.write(node.textContent); state.closeBlock(node); },
+  hard_break(state) { state.write('\n'); },
+  bullet_list(state, node) { state.renderList(node, '  ', () => '- '); },
+  list_item(state, node) {
+    if (node.attrs.checked != null) state.write(node.attrs.checked ? '[x] ' : '[ ] ');
+    state.renderContent(node);
+  },
+}, { ...defaultMarkdownSerializer.marks, strike: { open: '~~', close: '~~', mixable: true } });
+
+export function readPage(source) {
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  const lines = source.split('\n');
+  const offsets = [0];
+  for (const line of lines) offsets.push(offsets.at(-1) + line.length + 1);
+  const tokens = md.parse(source, {});
+  const original = new WeakMap();
+  const blocks = [];
+  let previousEnd = 0;
+  function add(node, start, end) {
+    const gap = source.slice(previousEnd, start);
+    // Reference definitions don't produce Markdown-it tokens. Retain them as editable source.
+    if (gap.trim()) {
+      const raw = gap.trim();
+      const at = previousEnd + gap.indexOf(raw);
+      add(schema.nodes.source_block.create(null, schema.text(raw.replace(/\r\n/g, '\n'))), at, at + raw.length);
+    }
+    original.set(node, { raw: source.slice(start, end), gap: source.slice(previousEnd, start) });
+    blocks.push(node);
+    previousEnd = end;
+  }
+  for (let i = 0; i < tokens.length;) {
+    const token = tokens[i++];
+    const [start, end] = token.map;
+    const group = [token];
+    while (i < tokens.length && (tokens[i].level || tokens[i].nesting === -1)) group.push(tokens[i++]);
+    const raw = source.slice(offsets[start], offsets[end]).replace(/[\r\n]+$/, '');
+    // Tables can contain escaped pipes and alignment information. Edit their exact source in place.
+    const node = group.some(t => t.type === 'table_open')
+      ? schema.nodes.source_block.create(null, schema.text(raw.replace(/\r\n/g, '\n')))
+      : parser.parse(group).firstChild;
+    add(node, offsets[start], offsets[start] + raw.length);
+  }
+  const prefix = original.get(blocks[0])?.gap || '';
+  const suffix = source.slice(previousEnd);
+  const declaration = /^\*\*AI declaration\*\*:/i.test(original.get(blocks.at(-1))?.raw || '');
+  const placeholder = schema.nodes.paragraph.create();
+  blocks.splice(blocks.length - Number(declaration), 0, placeholder);
+  const doc = schema.nodes.doc.create(null, blocks);
+  function write(current) {
+    if (current.eq(doc)) return source;
+    let text = prefix;
+    let previous;
+    current.forEach((block, offset, index) => {
+      if (block === placeholder || (index === current.childCount - 1 && block.type === schema.nodes.paragraph && !block.content.size)) return;
+      const saved = original.get(block);
+      const value = saved ? saved.raw : serializer.serialize(schema.nodes.doc.create(null, block)).replace(/\n/g, eol);
+      if (index) text += (previous && saved?.gap) || eol + eol;
+      text += value;
+      previous = saved;
+    });
+    return text + suffix;
+  }
+  return { doc, write };
+}

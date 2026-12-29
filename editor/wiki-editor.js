@@ -1,0 +1,243 @@
+import { EditorState, TextSelection, Plugin } from 'prosemirror-state';
+import { EditorView, Decoration, DecorationSet } from 'prosemirror-view';
+import { baseKeymap, chainCommands, toggleMark, exitCode } from 'prosemirror-commands';
+import { history, undo, redo } from 'prosemirror-history';
+import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { keymap } from 'prosemirror-keymap';
+import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
+import { readPage, schema, inlineSyntax } from './markdown.mjs';
+import 'prosemirror-view/style/prosemirror.css';
+
+const n = schema.nodes;
+const commands = [
+  ['T', 'Text', 'paragraph', 'paragraph'],
+  ['H1', 'Heading 1', 'h1 title', 'heading', 1],
+  ['H2', 'Heading 2', 'h2 subtitle', 'heading', 2],
+  ['H3', 'Heading 3', 'h3', 'heading', 3],
+  ['•', 'Bulleted list', 'ul bullets unordered', 'bullet_list'],
+  ['1.', 'Numbered list', 'ol ordered', 'ordered_list'],
+  ['☐', 'To-do list', 'todo task checkbox checklist', 'task'],
+  ['❝', 'Quote', 'blockquote', 'blockquote'],
+  ['—', 'Divider', 'rule hr', 'horizontal_rule'],
+  ['<>', 'Code block', 'fence', 'code_block'],
+  ['▦', 'Table', 'grid', 'source_block', '| Column 1 | Column 2 |\n| --- | --- |\n|   |   |'],
+  ['∑', 'Equation', 'math latex', 'source_block', '$$\n\n$$'],
+  ['[[', 'Wiki link', 'page reference', 'wiki'],
+];
+
+function slash(state) {
+  const { $from, empty } = state.selection;
+  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return null;
+  const before = $from.parent.textBetween(0, $from.parentOffset, '\n', '\uFFFC');
+  return /\[\[([^\[\]\n|]*)$/.exec(before) || /^\/([\w -]*)$/.exec(before);
+}
+
+function applyCommand(view, [, , , type, param]) {
+  const { state } = view;
+  const { $from } = state.selection;
+  const start = $from.before();
+  const tail = $from.parent.content.cut($from.parentOffset);
+  const paragraph = n.paragraph.create(null, tail);
+  let block, pos = start + 1, length = 0;
+  if (type === 'wiki' || type === 'page') {
+    const from = $from.pos - slash(state)[0].length;
+    const tr = type === 'wiki' ? state.tr.insertText('[[', from, $from.pos)
+      : state.tr.replaceWith(from, $from.pos, n.formula.create({ source: '[[' + param + ']]' }));
+    view.dispatch(tr.scrollIntoView());
+    view.focus();
+    return;
+  }
+  if (type === 'heading') block = n.heading.create({ level: param }, tail);
+  else if (type === 'paragraph') block = paragraph;
+  else if (type === 'blockquote') {
+    block = n.blockquote.create(null, paragraph);
+    pos++;
+  } else if (type === 'horizontal_rule') {
+    block = [n.horizontal_rule.create(), paragraph];
+    pos++;
+  } else if (type === 'source_block' || type === 'code_block') {
+    const code = n[type].create(null, param ? schema.text(param) : null);
+    block = [code, paragraph];
+    if (param) {
+      pos += param.startsWith('|') ? 2 : 3;
+      length = param.startsWith('|') ? 8 : 0;
+    }
+  } else {
+    const checked = type === 'task' ? false : null;
+    block = n[type === 'task' ? 'bullet_list' : type].create({ tight: true }, n.list_item.create({ checked }, paragraph));
+    pos += 2;
+  }
+  const tr = state.tr.replaceWith(start, $from.after(), block);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos, pos + length)).scrollIntoView());
+  view.focus();
+}
+
+function listItem(node, view, getPos) {
+  const dom = document.createElement('li');
+  if (node.attrs.checked == null) return { dom, contentDOM: dom };
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = node.attrs.checked;
+  box.contentEditable = 'false';
+  box.setAttribute('aria-label', 'Completed');
+  box.onchange = () => view.dispatch(view.state.tr.setNodeMarkup(getPos(), null, { checked: box.checked }));
+  dom.className = 'wiki-task';
+  const contentDOM = document.createElement('div');
+  dom.append(box, contentDOM);
+  return { dom, contentDOM, stopEvent: event => event.target === box };
+}
+
+function sourceBlock(node, view, getPos) {
+  const dom = document.createElement('div');
+  const contentDOM = document.createElement('pre');
+  const preview = document.createElement('div');
+  preview.contentEditable = 'false';
+  dom.className = 'wiki-special';
+  dom.append(preview, contentDOM);
+  function update(next) {
+    if (next.type !== n.source_block) return false;
+    preview.innerHTML = renderMd(next.textContent);
+    typesetMath(preview);
+    return true;
+  }
+  update(node);
+  preview.onmousedown = event => {
+    if (event.target.closest('a')) return;
+    event.preventDefault();
+    const tr = view.state.tr;
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, getPos() + 1)));
+    view.focus();
+  };
+  return { dom, contentDOM, update, ignoreMutation: change => preview.contains(change.target) };
+}
+
+const rules = inputRules({ rules: [
+  textblockTypeInputRule(/^(#{1,6})\s$/, n.heading, m => ({ level: m[1].length })),
+  textblockTypeInputRule(/^~~~\s$/, n.code_block),
+  wrappingInputRule(/^>\s$/, n.blockquote),
+  wrappingInputRule(/^[-*+]\s$/, n.bullet_list, { tight: true }),
+  wrappingInputRule(/^1\.\s$/, n.ordered_list, { tight: true }),
+  new InputRule(new RegExp(inlineSyntax.source + '$'), (state, match, from, to) =>
+    state.tr.replaceWith(from, to, n.formula.create({ source: match[0] }))),
+] });
+
+function decorations(state) {
+  const { $from } = state.selection;
+  if (!$from.depth) return null;
+  const active = $from.parent;
+  const attrs = active.type === n.source_block ? { class: 'editing' }
+    : active.isTextblock && !active.content.size && !active.type.spec.code
+      ? { 'data-hint': active.type === n.heading ? 'Heading ' + active.attrs.level : "Type '/' for commands" } : null;
+  return attrs && DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), attrs)]);
+}
+
+window.WikiEditor = function mount(root, source, { change, save, pages }) {
+  const { doc, write } = readPage(source);
+  const menu = document.createElement('div');
+  menu.className = 'wiki-slash';
+  menu.hidden = true;
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', 'Insert block');
+  root.append(menu);
+  let matches = [], selected = 0, dismissed = false;
+  function showMenu() {
+    const match = slash(view.state);
+    if (!match) dismissed = false;
+    menu.hidden = !match || dismissed || !view.hasFocus();
+    if (menu.hidden) return;
+    const query = match[1].toLowerCase();
+    matches = match[0].startsWith('[[')
+      ? pages().filter(page => page.name.includes(query.replace(/ /g, '-'))).slice(0, 30)
+        .map(page => ['[[', page.name, '', 'page', page.name])
+      : commands.filter(([, title, aliases]) => (title + ' ' + aliases).toLowerCase().includes(query));
+    if (!matches.length) { menu.hidden = true; return; }
+    menu.replaceChildren();
+    matches.forEach((command, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', selected === i);
+      const icon = document.createElement('b');
+      icon.textContent = command[0];
+      button.append(icon, command[1]);
+      button.onmousedown = e => e.preventDefault();
+      button.onclick = () => applyCommand(view, command);
+      menu.append(button);
+    });
+    const rect = view.coordsAtPos(view.state.selection.from);
+    menu.style.left = Math.max(6, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
+      ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
+    menu.children[selected]?.scrollIntoView({ block: 'nearest' });
+  }
+  const view = new EditorView(root, {
+    attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
+    state: EditorState.create({ doc, plugins: [
+      history(), rules,
+      keymap({
+        'Mod-s': () => { save(); return true; },
+        'Mod-z': undo, 'Mod-y': redo, 'Mod-Shift-z': redo,
+        'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em),
+        'Mod-Shift-s': toggleMark(schema.marks.strike),
+        'Mod-Enter': exitCode, Backspace: undoInputRule,
+        Enter: chainCommands((state, dispatch) => {
+          const { $from } = state.selection;
+          if ($from.depth < 2 || $from.node(-1).type !== n.list_item) return false;
+          return splitListItem(n.list_item, $from.node(-1).attrs.checked != null ? { checked: false } : {})(state, dispatch);
+        }, liftListItem(n.list_item)),
+        Tab: sinkListItem(n.list_item), 'Shift-Tab': liftListItem(n.list_item),
+        'Shift-Enter': (state, dispatch) => {
+          if (state.selection.$from.parent.type.spec.code) return false;
+          dispatch(state.tr.replaceSelectionWith(n.hard_break.create()).scrollIntoView());
+          return true;
+        },
+      }), keymap(baseKeymap),
+      new Plugin({ props: { decorations } }),
+    ] }),
+    nodeViews: {
+      list_item: listItem, source_block: sourceBlock,
+      formula(node) {
+        const dom = document.createElement('span');
+        dom.textContent = node.attrs.source;
+        if (node.attrs.source.startsWith('[[')) dom.innerHTML = renderMd(node.attrs.source).replace(/^<p>|<\/p>\s*$/g, '');
+        else typesetMath(dom);
+        return { dom };
+      },
+    },
+    handleKeyDown(view, event) {
+      if (menu.hidden || event.isComposing) return false;
+      if (event.key === 'Escape') { dismissed = menu.hidden = true; return true; }
+      if (event.key === 'Enter' || event.key === 'Tab') { applyCommand(view, matches[selected]); return true; }
+      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return false;
+      selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      showMenu();
+      return true;
+    },
+    handleDOMEvents: {
+      blur() { menu.hidden = true; save(); },
+      focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },
+    },
+    dispatchTransaction(tr) {
+      view.updateState(view.state.apply(tr));
+      selected = 0;
+      showMenu();
+      if (tr.docChanged) change(write(view.state.doc), !menu.hidden);
+    },
+  });
+  const panel = root.closest('#panel-wiki');
+  const position = () => { if (!menu.hidden) showMenu(); };
+  panel.addEventListener('scroll', position);
+  window.addEventListener('resize', position);
+  return {
+    focusEnd() {
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)).scrollIntoView());
+      view.focus();
+    },
+    destroy() {
+      panel.removeEventListener('scroll', position);
+      window.removeEventListener('resize', position);
+      view.destroy();
+      menu.remove();
+    },
+  };
+};

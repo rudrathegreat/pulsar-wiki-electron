@@ -834,9 +834,36 @@ body {
   min-width: 0;
 }
 
-.wiki-breadcrumb .wiki-edit-action,
+.wiki-breadcrumb .wiki-save-status,
 .wiki-breadcrumb .wiki-editor-actions {
   margin-left: auto;
+}
+.wiki-save-status { border: 0; background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+.wiki-inline { outline: none; min-height: 12rem; padding-bottom: 5rem; cursor: text; }
+.wiki-inline a[href] { cursor: pointer; }
+.wiki-inline:focus [data-hint]::before, .wiki-inline:not(:focus) > p:last-child:has(> br:only-child)::before {
+  content: attr(data-hint); color: var(--text-3); float: left; height: 0; pointer-events: none; font-weight: 400;
+}
+.wiki-inline:not(:focus) > p:last-child:has(> br:only-child)::before { content: "Type '/' for commands"; }
+.wiki-inline li > p, .wiki-inline li > div > p { margin-bottom: 0; }
+.wiki-inline li.wiki-task { list-style: none; }
+.wiki-task > input { position: absolute; left: -20px; top: .4em; cursor: pointer; }
+.wiki-task > input:checked + div > p { text-decoration: line-through; color: var(--text-3); }
+.wiki-inline:focus .wiki-special.editing > div, .wiki-inline:not(:focus) .wiki-special > pre,
+.wiki-inline .wiki-special:not(.editing) > pre { display: none; }
+.wiki-slash {
+  position: fixed; z-index: 150; padding: 5px; width: min(252px, 95vw); max-height: min(325px, 44vh);
+  overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border);
+  border-radius: 9px; background: var(--surface); box-shadow: 0 6px 24px var(--border);
+}
+.wiki-slash button {
+  display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
+  border: 0; border-radius: 5px; background: none; color: var(--text-1); font: inherit; cursor: pointer;
+}
+.wiki-slash button:hover, .wiki-slash [aria-selected=true] { background: var(--surface-2); }
+.wiki-slash b {
+  display: grid; place-items: center; width: 30px; height: 30px; font-size: 14px;
+  background: var(--bg); border-radius: 5px; border: 1px solid var(--border);
 }
 
 /* Editing uses the panel's available width and height, with scrolling in the source. */

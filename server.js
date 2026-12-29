@@ -556,6 +556,10 @@ app.get('/api/wiki/:page', (req, res) => {
 
 app.put('/api/wiki/:page', (req, res) => {
   const filePath = path.join(currentWorkspace().wikiDir, `${safeBase(req.params.page)}.md`);
+  if (typeof req.body.base === 'string' &&
+      (!fs.existsSync(filePath) || fs.readFileSync(filePath, 'utf8') !== req.body.base)) {
+    return res.status(409).json({ error: 'Page changed on disk. Copy your edits before reloading.' });
+  }
   fs.writeFileSync(filePath, req.body.content || '', 'utf8');
   res.json({ ok: true });
 });

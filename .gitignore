@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+public/wiki-editor.bundle.js
+public/wiki-editor.bundle.css
 /.pulsarwiki/
 
 # Local environment files
