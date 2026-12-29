@@ -17,7 +17,13 @@ function client({ performanceRecorder = null } = {}) {
   const context = { document, window: { addEventListener() {}, getSelection() { return null; }, requestAnimationFrame: callback => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout, innerWidth: 1200, innerHeight: 900 }, location: { hash: '' }, state: { panel: 'document' }, setTimeout, clearTimeout, ReadableStream, URL, URLSearchParams, Node: { TEXT_NODE: 3 }, renderMd(v) { return v; }, typesetMath() {} };
   context.window.WorkspaceSession = { fetch: (...args) => context.fetch(...args), url: value => value };
   if (performanceRecorder) context.window.ReadingPerformance = { create({ sample }) { performanceRecorder.sample = sample; return performanceRecorder; } };
+  // Toast timeouts should not keep the test process open.
+  context.setTimeout = (callback, delay) => {
+    const timer = setTimeout(callback, delay);
+    return delay === 3000 ? timer.unref() : timer;
+  };
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'notifications.js'), 'utf8'), context);
   vm.runInContext(source.replace('window.ActiveReading =', 'window.__readingTest = { r, selectedPayload, previewSnapshot, captureSelection, paintHighlights, renderWorkspace, filteredHighlights, route, joinHighlightRects, setHighlightsEnabled, saveSelection, deleteHighlight, undoDeletion, connectKnowledge, openHighlightHelper, closeHelper, watchTask, paperSummaryPage, renderPage, releasePage, releaseDistantPages, textChunks, close, layout, findNext, updateViewport, queueNearbyPages, queueThumbnail }; window.ActiveReading ='), context);
   return { ...context.window.__readingTest, context, nodes, document };
 }
@@ -348,7 +354,6 @@ test('sidebar deletion removes the selected highlight and undo restores it', asy
   await c.undoDeletion();
   assert.match(c.nodes.get('reading-notes').innerHTML, /data-reading-card="highlight-one"/);
   assert.ok(calls.some(call => call.method === 'PATCH'));
-  clearTimeout(c.r.toastTimer);
 });
 
 test('add-to-wiki selection defaults the destination using only that passage', async () => {
@@ -484,7 +489,6 @@ test('notes save from the helper and collapse back to the same highlight menu', 
   assert.equal(c.r.data.annotations[0].highlightId, h.id);
   assert.equal(c.r.helper.highlightId, h.id); assert.equal(c.r.helper.expanded, false);
   assert.equal(c.nodes.get('reading-selection-toolbar').hidden, false); assert.ok(!c.nodes.get('reading-dialog')?.open);
-  clearTimeout(c.r.toastTimer);
 });
 
 test('related knowledge results expand in the highlight helper and save styled wiki links', async () => {

@@ -10,15 +10,17 @@ function client(storage = new Map(), settings = []) {
   function element() {
     return {
       children: [], handlers: {}, append(...items) { this.children.push(...items); },
-      appendChild(item) { this.append(item); }, setAttribute() {},
+      appendChild(item) { this.append(item); item.isConnected = true; }, setAttribute() {},
       addEventListener(type, handler) { this.handlers[type] = handler; },
-      remove() { this.removed = true; },
+      remove() { this.isConnected = false; this.removed = true; },
     };
   }
   const container = element();
   const heading = { focus() { this.focused = true; } };
   const selected = [], routes = [], panels = [], opened = [];
+  const timers = [];
   const context = {
+    setTimeout(fn, delay) { timers.push({ fn, delay }); }, clearTimeout() {},
     document: { createElement: element, querySelectorAll: () => settings },
     $: id => id === 'chatgpt-settings-title' ? heading : container,
     workspaceId: 'workspace-a', state: {}, stripEmoji: String,
@@ -31,8 +33,9 @@ function client(storage = new Map(), settings = []) {
     async openRawFile(...args) { opened.push(args); },
   };
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'notifications.js'), 'utf8'), context);
   vm.runInContext(source.slice(source.indexOf('function notifySettingsUpdate('), source.indexOf('function monitorSourceJob(')), context);
-  return { context, container, heading, selected, routes, panels, opened, notify: context.notifySourceJob };
+  return { timers, context, container, heading, selected, routes, panels, opened, notify: context.notifySourceJob };
 }
 const job = { id: 'job-1', status: 'completed', threadId: 'review-1', files: [{ name: '<paper>.pdf' }] };
 
@@ -278,4 +281,39 @@ test('reference watcher reports new keys once and only within their workspace', 
   assert.deepEqual(received.filter(event => event.type === 'reference-added').map(event => event.key), ['new', 'another']);
   assert.deepEqual(received.filter(event => event.path === notebook).map(event => event.event), ['add', 'unlink']);
   assert.equal(other.length, 0);
+});
+
+test('each card expires independently after three seconds and records dismissal', () => {
+  const storage = new Map();
+  const settings = [{ dataset: { settingsUpdate: 'token' }, textContent: 'Token' }];
+  const c = client(storage, settings);
+  c.context.notifySettingsUpdate();
+  c.context.notifySourceAdded({ name: 'paper.pdf' });
+  c.context.notifyReferenceAdded({ key: 'timing' });
+  c.notify(job);
+  assert.deepEqual(c.timers.map(timer => timer.delay), [3000, 3000, 3000, 3000]);
+  for (const [i, timer] of c.timers.entries()) {
+    assert.ok(!c.container.children[i].removed);
+    timer.fn();
+    assert.equal(c.container.children[i].removed, true);
+  }
+  const reload = client(storage, settings);
+  reload.context.notifySettingsUpdate();
+  reload.notify(job);
+  assert.equal(reload.container.children.length, 0);
+});
+
+test('a replacement message gets its own full three seconds', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { context } = client();
+  Object.assign(context, { setTimeout, clearTimeout });
+  const target = { hidden: true };
+  context.showNotificationMessage(target, 'First');
+  t.mock.timers.tick(2000);
+  context.showNotificationMessage(target, 'Second');
+  t.mock.timers.tick(2999);
+  assert.equal(target.hidden, false);
+  assert.equal(target.textContent, 'Second');
+  t.mock.timers.tick(1);
+  assert.equal(target.hidden, true);
 });

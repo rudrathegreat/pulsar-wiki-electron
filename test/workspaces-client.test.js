@@ -29,7 +29,7 @@ function client({ active = null, remembered = null, fetchHandler } = {}) {
   const requests = []; const stored = new Map(remembered ? [['pw-workspace', remembered]] : []);
   const storage = { getItem: key => stored.get(key) || null, setItem: (key, value) => stored.set(key, value) };
   const navigations = [];
-  const context = { document, window: {}, sessionStorage: storage, localStorage: storage, workspaceId: remembered,
+  const context = { setTimeout() {}, clearTimeout() {}, document, window: {}, sessionStorage: storage, localStorage: storage, workspaceId: remembered,
     location: { reload: () => navigations.push('reload'), assign: url => navigations.push(url) },
     async workspaceFetch(url, options) {
       requests.push({ url, options, id: context.workspaceId });
@@ -37,7 +37,9 @@ function client({ active = null, remembered = null, fetchHandler } = {}) {
     },
     readJsonResponse: async response => response,
   };
-  vm.createContext(context); vm.runInContext(source, context);
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'notifications.js'), 'utf8'), context);
+  vm.runInContext(source, context);
   return { context, document, nodes, requests, stored, navigations, initialize: context.window.initializeWorkspaceUi };
 }
 
@@ -192,11 +194,10 @@ test('incompatible projects show a popup and preserve the current project or wel
       if (url.endsWith('/pick')) return { path: 'E:\\Unrelated' };
       return { active, recent: [], defaultPath: 'E:\\Research' };
     } });
-    const alerts = [];
-    c.context.window.alert = text => alerts.push(text);
     await c.initialize();
     await c.nodes.get('workspace-open').listeners.click();
-    assert.deepEqual(alerts, [message]);
+    assert.equal(c.nodes.get('workspace-status').hidden, false);
+    assert.equal(c.nodes.get('workspace-status').textContent, message);
     assert.equal(c.stored.get('pw-workspace'), active?.id || 'closed');
     assert.equal(c.stored.has('pw-recent-workspaces'), false);
     assert.deepEqual(c.navigations, []);

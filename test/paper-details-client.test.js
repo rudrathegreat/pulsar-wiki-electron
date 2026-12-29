@@ -21,6 +21,7 @@ function client(getRelatedSources = async () => ({ groups: [] })) {
     dom: { sourceResultsSection: element('results-section'), sourceResults: element('results'), sourceSelectedCount: element('count'), sourceImportSelected: element('import') },
   };
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'notifications.js'), 'utf8'), context);
   vm.runInContext(app.slice(app.indexOf('function typesetMath('), app.indexOf('function wikiLinkForInAppNavigation(')), context);
   vm.runInContext(app.slice(app.indexOf('function formatPaperDate('), app.indexOf('async function runSourceSearch(')), context);
   vm.runInContext(app.slice(app.indexOf('async function importSelectedSources('), app.indexOf('function monitorSourceJob(')), context);
@@ -70,11 +71,12 @@ test('cite button saves the displayed paper and reports success or failure', asy
   c.context.api.citeSource = async () => ({ added: false });
   await c.context.citeSource('one', button);
   assert.equal(button.textContent, 'Already in references');
-  c.context.window.alert = message => { c.alert = message; };
+  c.context.setTimeout = () => {};
+  c.context.clearTimeout = () => {};
   c.context.api.citeSource = async () => { throw new Error('Save failed'); };
   await c.context.citeSource('one', button);
   assert.equal(button.disabled, false);
-  assert.match(c.alert, /Save failed/);
+  assert.match(c.element('workspace-status').textContent, /Save failed/);
 });
 
 test('direct import uses only the open paper and preserves other selections', async () => {

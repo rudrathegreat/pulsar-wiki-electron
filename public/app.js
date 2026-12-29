@@ -1624,7 +1624,7 @@ async function citeSource(id, button) {
   } catch (error) {
     button.textContent = 'Cite Article';
     button.disabled = false;
-    window.alert(`Could not save reference: ${stripEmoji(error.message)}`);
+    showNotificationMessage($('workspace-status'), `Could not save reference: ${stripEmoji(error.message)}`);
   }
 }
 
@@ -1981,9 +1981,21 @@ function notifySettingsUpdate() {
   });
 }
 
+function showNotificationCard(card, link, label, dismiss) {
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'source-notification-close';
+  close.setAttribute('aria-label', label);
+  close.textContent = '\u00d7';
+  close.addEventListener('click', dismiss);
+  card.append(link, close);
+  $('app-notifications').appendChild(card);
+  setTimeout(() => { if (card.isConnected) dismiss(); }, NOTIFICATION_DURATION_MS);
+}
+
 function showSettingsNotification(message, onDismiss) {
   const card = document.createElement('div');
-  card.className = 'source-notification settings-notification';
+  card.className = 'source-notification';
   const link = document.createElement('a');
   link.href = panelUrl('settings');
   const title = document.createElement('strong');
@@ -2006,14 +2018,7 @@ function showSettingsNotification(message, onDismiss) {
     $('chatgpt-settings-title').focus();
     dismiss();
   });
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'source-notification-close';
-  close.setAttribute('aria-label', 'Dismiss settings update notification');
-  close.textContent = '\u00d7';
-  close.addEventListener('click', dismiss);
-  card.append(link, close);
-  $('app-notifications').appendChild(card);
+  showNotificationCard(card, link, 'Dismiss settings update notification', dismiss);
   return card;
 }
 
@@ -2041,14 +2046,7 @@ function notifySourceAdded(file) {
       action.textContent = `Could not open source: ${stripEmoji(error.message)}. Click to retry.`;
     }
   });
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'source-notification-close';
-  close.setAttribute('aria-label', 'Dismiss source added notification');
-  close.textContent = '×';
-  close.addEventListener('click', () => card.remove());
-  card.append(link, close);
-  $('app-notifications').appendChild(card);
+  showNotificationCard(card, link, 'Dismiss source added notification', () => card.remove());
 }
 
 function notifyReferenceAdded(reference) {
@@ -2076,14 +2074,7 @@ function notifyReferenceAdded(reference) {
       action.textContent = `Could not open reference: ${stripEmoji(error.message)}. Click to retry.`;
     }
   });
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'source-notification-close';
-  close.setAttribute('aria-label', 'Dismiss reference added notification');
-  close.textContent = '\u00d7';
-  close.addEventListener('click', () => card.remove());
-  card.append(link, close);
-  $('app-notifications').appendChild(card);
+  showNotificationCard(card, link, 'Dismiss reference added notification', () => card.remove());
 }
 
 async function openReferenceEntry(key) {
@@ -2132,14 +2123,7 @@ function notifySourceJob(job) {
       action.textContent = `Could not open chat: ${stripEmoji(error.message)}. Click to retry.`;
     }
   });
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'source-notification-close';
-  close.setAttribute('aria-label', 'Dismiss source review notification');
-  close.textContent = '×';
-  close.addEventListener('click', dismiss);
-  card.append(link, close);
-  $('app-notifications').appendChild(card);
+  showNotificationCard(card, link, 'Dismiss source review notification', dismiss);
   void refreshThreads().catch(() => {});
 }
 
@@ -2457,7 +2441,7 @@ $('new-page-create').onclick = async () => {
   const name = normalizeWikiPageName(dom.newPageName.value);
   if (!name) return;
   const res = await api.createWikiPage(name);
-  if (res.error) { alert(res.error); return; }
+  if (res.error) { showNotificationMessage($('workspace-status'), res.error); return; }
   dom.newPageModal.style.display = 'none';
   await refreshWiki();
   openPage(name);
@@ -2592,9 +2576,7 @@ async function restoreAppRoute(event) {
   try {
     if (!await handleAppRoute()) await openPage('index', { historyMode: 'replace' });
   } catch (error) {
-    const status = $('workspace-status');
-    status.textContent = `Could not open this view: ${stripEmoji(error.message)}`;
-    status.hidden = false;
+    showNotificationMessage($('workspace-status'), `Could not open this view: ${stripEmoji(error.message)}`);
   }
 }
 window.addEventListener('popstate', restoreAppRoute);
@@ -3266,7 +3248,6 @@ let workspaceMenuField = null;
 let workspaceFindField = null;
 let workspaceFindController = null;
 let workspaceFindTimer;
-let workspaceEditStatusTimer;
 
 if (macEditShortcuts) {
   const shortcuts = {
@@ -3495,10 +3476,7 @@ async function runWorkspaceEdit(command) {
       document.execCommand('insertText', false, text);
     }
   } catch {
-    workspaceEditStatus.textContent = macEditShortcuts ? 'Press ⌘V to paste.' : 'Press Ctrl+V to paste.';
-    workspaceEditStatus.hidden = false;
-    clearTimeout(workspaceEditStatusTimer);
-    workspaceEditStatusTimer = setTimeout(() => { workspaceEditStatus.hidden = true; }, 4500);
+    showNotificationMessage(workspaceEditStatus, macEditShortcuts ? 'Press ⌘V to paste.' : 'Press Ctrl+V to paste.');
   }
 }
 
@@ -3675,9 +3653,7 @@ workspaceMenus.addEventListener('click', event => {
   const fileAction = workspaceFileActions[item.id];
   if (fileAction) {
     void Promise.resolve().then(fileAction).catch(error => {
-      const status = $('workspace-status');
-      status.textContent = stripEmoji(error.message);
-      status.hidden = false;
+      showNotificationMessage($('workspace-status'), stripEmoji(error.message));
     });
     return;
   }
@@ -3734,9 +3710,7 @@ document.addEventListener('keydown', event => {
     if (!await handleAppRoute()) await openPage('index', { historyMode: 'replace' });
     notifySettingsUpdate();
   } catch (error) {
-    const status = $('workspace-status');
-    status.textContent = `Could not finish opening project: ${stripEmoji(error.message)}`;
-    status.hidden = false;
+    showNotificationMessage($('workspace-status'), `Could not finish opening project: ${stripEmoji(error.message)}`);
   } finally {
     window.setWorkspaceLoading(false);
   }

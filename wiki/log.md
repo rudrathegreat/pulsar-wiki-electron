@@ -509,4 +509,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-28 | Windows installer | Refreshed the original v0.2.0 installer location with the dropdown build and checked its embedded [Settings](../public/index.html) and [provider logic](../agent/provider-settings.js) against the source. |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This entry records the Windows installer correction and verification against the linked source files.
+| 2026-12-29 | Notifications | Updated [pop-ups](../public/app.js) to use a [three-second timeout](../public/notifications.js) and [theme colours](../public/style.css). Added [timing tests](../test/source-notifications.test.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This entry records the notification changes and tests in the linked files.

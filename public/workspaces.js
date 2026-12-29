@@ -10,9 +10,15 @@
   try { recent = JSON.parse(localStorage.getItem('pw-recent-workspaces') || '[]'); } catch { /* optional history */ }
   if (!Array.isArray(recent)) recent = [];
   const showError = error => {
-    const target = $(createDialog.open ? 'workspace-create-error' : info?.active ? 'workspace-status' : 'workspace-error');
-    target.textContent = error.message; target.hidden = false;
-    if (error.message === 'this project is not compatible. Please select a different project') window.alert(error.message);
+    if (createDialog.open) {
+      $('workspace-create-error').textContent = error.message;
+      $('workspace-create-error').hidden = false;
+      return;
+    }
+    if (!info?.active) $('workspace-error').textContent = error.message;
+    if (info?.active || error.message === 'this project is not compatible. Please select a different project') {
+      showNotificationMessage($('workspace-status'), error.message);
+    }
   };
   const setBusy = busy => {
     for (const id of ['workspace-open', 'workspace-explorer-toggle', 'workspace-change', 'workspace-close', 'workspace-new', 'workspace-new-project', 'workspace-create-browse', 'workspace-create-submit', 'workspace-create-cancel', 'workspace-create-name', 'workspace-create-parent']) $(id).disabled = busy;

@@ -200,15 +200,13 @@
   async function refresh() { r.data = await request(); return r.data; }
   function live(table) { return (r.data?.[table] || []).filter(v => !v.deletedAt); }
   function record(table, id) { return r.data?.[table]?.find(v => v.id === id); }
-  function notify(message, persistent = false) {
-    el('reading-toast').textContent = message; el('reading-toast').hidden = false;
-    clearTimeout(r.toastTimer);
-    if (!persistent) r.toastTimer = setTimeout(() => { el('reading-toast').hidden = true; }, 6500);
+  function notify(message) {
+    showNotificationMessage(el('reading-toast'), message);
   }
   function activeHelper() { return r.helper?.expanded && !el('reading-selection-toolbar').hidden ? r.helper : null; }
   function formIsOpen() { return Boolean(activeHelper() || el('reading-dialog').open); }
   function formError() { return el(activeHelper() ? 'reading-helper-error' : 'reading-dialog-error'); }
-  function report(error) { if (formIsOpen()) formError().textContent = error.message; else notify(error.message, true); }
+  function report(error) { if (formIsOpen()) formError().textContent = error.message; else notify(error.message); }
   const guard = fn => (...args) => Promise.resolve().then(() => fn(...args)).catch(report);
   function dialog(title, html) {
     if (activeHelper()) {
@@ -329,8 +327,8 @@
     r.observer = new IntersectionObserver(scheduleViewport, { root: el('document-stage'), rootMargin: '300px 0px' });
     for (const p of r.pages.values()) r.observer.observe(p.wrap);
     await navigate(r.document.position?.page || 1, state.pdf.fitWidth);
-    if (result.changedDocuments.length) notify('This filename previously contained a different PDF. Its earlier highlights and notes are preserved locally.', true);
-    else if (result.extractionChanged) notify('The PDF text extractor has changed. Existing highlights retain their original coordinates and quotes; reattach any selection that no longer matches.', true);
+    if (result.changedDocuments.length) notify('This filename previously contained a different PDF. Its earlier highlights and notes are preserved locally.');
+    else if (result.extractionChanged) notify('The PDF text extractor has changed. Existing highlights retain their original coordinates and quotes; reattach any selection that no longer matches.');
   }
   async function openText(name, session) {
     const generation = ++r.generation;
@@ -365,7 +363,7 @@
       setMarkdownSource(page, false);
     } else paintHighlights(page);
     renderWorkspace();
-    if (result.changedDocuments.length) notify('This filename previously contained a different document. Its earlier highlights and notes are preserved locally.', true);
+    if (result.changedDocuments.length) notify('This filename previously contained a different document. Its earlier highlights and notes are preserved locally.');
   }
   function setMarkdownSource(page, showSource) {
     if (!page?.preview) return;
@@ -723,7 +721,7 @@
   }
   async function route(hashValue = location.hash) {
     try { return await routeToPassage(hashValue); }
-    catch (error) { showPanel('files', { historyMode: 'none' }); notify(error.message, true); return true; }
+    catch (error) { showPanel('files', { historyMode: 'none' }); notify(error.message); return true; }
   }
   async function routeToPassage(hashValue) {
     if (hashValue === '#reading') { showPanel('files', { historyMode: 'none' }); history.replaceState(null, '', '/#files'); return true; }
