@@ -561,11 +561,11 @@ app.put('/api/wiki/:page', (req, res) => {
 });
 
 app.post('/api/wiki', (req, res) => {
-  const { name, content } = req.body || {};
+  const { name, content, title } = req.body || {};
   if (!name) return res.status(400).json({ error: 'name required' });
   const filePath = path.join(currentWorkspace().wikiDir, `${safeBase(name)}.md`);
   if (fs.existsSync(filePath)) return res.status(409).json({ error: 'Already exists' });
-  fs.writeFileSync(filePath, content || `# ${name}\n\n**Summary**: \n\n**Sources**: \n\n**Last updated**: ${new Date().toISOString().slice(0, 10)}\n\n---\n\n`, 'utf8');
+  fs.writeFileSync(filePath, content || `# ${title || name}\n\n**Summary**: \n\n**Sources**: \n\n**Last updated**: ${new Date().toISOString().slice(0, 10)}\n\n---\n\n`, 'utf8');
   return res.json({ ok: true });
 });
 

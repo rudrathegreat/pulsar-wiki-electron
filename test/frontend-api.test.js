@@ -15,6 +15,38 @@ const readingSource = fs.readFileSync(path.join(__dirname, '..', 'public', 'read
 const readingStyle = fs.readFileSync(path.join(__dirname, '..', 'public', 'reading.css'), 'utf8');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
+test('new wiki page focuses the title and submits the heading and filename once', async () => {
+  const calls = [];
+  const status = {};
+  const input = { focus() { this.focused = true; }, addEventListener() {} };
+  const form = {
+    isConnected: true, querySelector: () => status,
+    addEventListener(type, handler) { this[type] = handler; },
+  };
+  const button = {};
+  const elements = { 'btn-new-page': button, 'new-page-form': form, 'new-page-title': input };
+  const dom = { wikiBc: {}, wikiBody: {} };
+  const context = {
+    dom, $: id => elements[id] || {}, state: { panel: 'wiki' }, workspaceId: 'test',
+    showPanel() {}, highlightSidebarItem() {}, buildSidebar() {},
+    api: { createWikiPage: async (...args) => calls.push(args), getWikiList: async () => [] },
+    openPage: name => calls.push(name),
+  };
+  const start = appSource.indexOf("$('btn-new-page').onclick");
+  vm.runInNewContext(appSource.slice(appSource.indexOf('const EMOJI_PATTERN'), appSource.indexOf('function wikiPath')) +
+    appSource.slice(start, appSource.indexOf('let theme =', start)), context);
+  button.onclick();
+  assert.equal(input.focused, true);
+  assert.match(dom.wikiBody.innerHTML, /placeholder="Title Here"/);
+  const submit = () => form.submit({ preventDefault() {} });
+  input.value = '   ';
+  await submit();
+  assert.equal(calls.length, 0);
+  input.value = 'Pulsar Timing';
+  await Promise.all([submit(), submit()]);
+  assert.deepEqual(calls, [['pulsar-timing', 'Pulsar Timing'], 'pulsar-timing']);
+});
+
 function loadApi(fetch) {
   const apiSource = appSource.slice(0, appSource.indexOf('const state ='));
   const context = {

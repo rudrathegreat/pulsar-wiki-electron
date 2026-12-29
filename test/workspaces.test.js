@@ -136,6 +136,10 @@ test('server remembers selections and isolates simultaneous projects across APIs
   assert.ok(createdResponse.headers.getSetCookie().some(value => value.startsWith(`pulsarwiki_workspace=${created.id};`)));
   assert.equal((await (await request('/api/workspaces', { id: created.id })).json()).active.id, created.id);
   assert.equal((await request('/api/wiki', { id: created.id })).status, 200);
+  const newPage = { id: created.id, method: 'POST', body: { name: 'pulsar-timing', title: 'Pulsar Timing' } };
+  assert.equal((await request('/api/wiki', newPage)).status, 200);
+  assert.equal((await request('/api/wiki', newPage)).status, 409);
+  assert.match(fs.readFileSync(path.join(created.path, 'wiki', 'pulsar-timing.md'), 'utf8'), /^# Pulsar Timing\n/);
   assert.equal((await request('/api/workspaces/create', { method: 'POST', body: { parentPath: root, name: 'New study' } })).status, 400);
 
   const unrelated = createFolder(root, 'Unrelated');

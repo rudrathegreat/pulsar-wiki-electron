@@ -201,9 +201,9 @@ const api = {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }),
     }), 'Wiki page');
   },
-  async createWikiPage(name, content) {
+  async createWikiPage(name, title) {
     return readJsonResponse(await workspaceFetch('/api/wiki', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, content }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, title }),
     }), 'Wiki page');
   },
   async getRawList() { return readJsonResponse(await workspaceFetch('/api/raw'), 'Source files'); },
@@ -353,11 +353,9 @@ const dom = {
   get sourceImportSelected() { return $('source-import-selected'); },
   get sourceJobStatus() { return $('source-job-status'); },
   get uploadModal() { return $('upload-modal'); },
-  get newPageModal() { return $('new-page-modal'); },
   get dropzone() { return $('dropzone'); },
   get fileInput() { return $('file-input'); },
   get uploadProgress() { return $('upload-progress'); },
-  get newPageName() { return $('new-page-name'); },
   get graphCanvas() { return $('graph-canvas'); },
   get graphLegend() { return $('graph-legend'); },
   get graphTooltip() { return $('graph-tooltip'); },
@@ -508,6 +506,7 @@ async function openPage(name, { historyMode = 'push', matchRange } = {}) {
     $('panel-wiki').scrollTop = 0;
     if (matchRange) revealWikiFindMatch(dom.wikiBody.querySelector('.md-body'), page, data.content, matchRange);
   } catch (error) {
+    if (state.currentPage !== page || state.panel !== 'wiki') return;
     const message = error.message === 'Not found' ? `Page not found: ${page}` : error.message;
     dom.wikiBody.innerHTML = `<div class="wiki-empty"><p class="wiki-empty-copy">${escHtml(message)}</p></div>`;
   }
@@ -2428,29 +2427,50 @@ async function uploadFiles(files) {
   }
 }
 
-// ── New page modal ─────────────────────────────────────────────────
+// Create a page directly in the wiki pane.
 $('btn-new-page').onclick = () => {
-  dom.newPageModal.style.display = 'flex';
-  dom.newPageName.value = '';
-  dom.newPageName.focus();
+  showPanel('wiki', { historyMode: 'none' });
+  state.currentPage = null;
+  highlightSidebarItem(null);
+  dom.wikiBc.innerHTML = '<button class="breadcrumb-link" type="button" data-action="show-wiki">Wiki</button><span>/</span><span>New Page</span>';
+  dom.wikiBody.innerHTML = '<form class="md-body" id="new-page-form">' +
+    '<h1><input id="new-page-title" aria-label="Page title" placeholder="Title Here" autocomplete="off"></h1>' +
+    '<p role="status"></p></form>';
+  const form = $('new-page-form');
+  const input = $('new-page-title');
+  const status = form.querySelector('[role="status"]');
+  const project = workspaceId;
+  $('panel-wiki').scrollTop = 0;
+  input.focus();
+  input.addEventListener('input', () => { status.textContent = ''; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (input.readOnly || project !== workspaceId) return;
+    const title = stripEmoji(input.value).trim();
+    const name = normalizeWikiPageName(title);
+    if (!name || /[<>:"/\\|?*]|\.\./.test(name) || name === '.') {
+      status.textContent = 'Enter a title that can be used as a filename.';
+      return;
+    }
+    input.readOnly = true;
+    try {
+      await api.createWikiPage(name, title);
+    } catch (error) {
+      status.textContent = error.message;
+      input.readOnly = false;
+      if (form.isConnected && state.panel === 'wiki') input.focus();
+      return;
+    }
+    if (project !== workspaceId) return;
+    if (form.isConnected && state.panel === 'wiki') void openPage(name);
+    try {
+      const pages = await api.getWikiList();
+      if (project === workspaceId) buildSidebar(pages);
+    } catch (error) {
+      showNotificationMessage($('workspace-status'), error.message);
+    }
+  });
 };
-$('new-page-cancel').onclick = () => { dom.newPageModal.style.display = 'none'; };
-dom.newPageModal.addEventListener('click', e => { if (e.target === dom.newPageModal) dom.newPageModal.style.display = 'none'; });
-
-$('new-page-create').onclick = async () => {
-  const name = normalizeWikiPageName(dom.newPageName.value);
-  if (!name) return;
-  const res = await api.createWikiPage(name);
-  if (res.error) { showNotificationMessage($('workspace-status'), res.error); return; }
-  dom.newPageModal.style.display = 'none';
-  await refreshWiki();
-  openPage(name);
-};
-
-dom.newPageName.addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('new-page-create').click();
-});
-dom.newPageName.addEventListener('input', () => { dom.newPageName.value = stripEmoji(dom.newPageName.value); });
 
 // ── Theme toggle ───────────────────────────────────────────────────
 let theme = localStorage.getItem('pw-theme') || 'dark';
