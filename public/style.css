@@ -1927,7 +1927,10 @@ body {
 }
 
 .settings-shell [hidden] { display: none !important; }
-.settings-shell h3 { font-size: 16px; }
+.settings-shell .provider-picker { font-size: 14px; color: var(--text-1); }
+.settings-shell .setup-error:empty { display: none; }
+#provider-options[aria-busy="true"] { opacity: .65; }
+.settings-shell #provider-note { line-height: 1.5; }
 .settings-shell > *:not(h2) { max-width: 520px; }
 
 @media (max-width: 600px) {
@@ -1943,6 +1946,7 @@ body {
 }
 
 .chatgpt-field select,
+.provider-form input,
 .ads-settings input {
   width: 100%;
   margin-top: 6px;
@@ -1956,6 +1960,7 @@ body {
 }
 
 .chatgpt-field select:focus,
+.provider-form input:focus,
 .ads-settings input:focus {
   border-color: var(--text-2);
 }
@@ -1966,6 +1971,7 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.provider-form p,
 .ads-settings p {
   margin: 8px 0;
   color: var(--text-2);
@@ -2032,7 +2038,7 @@ body {
 .settings-shell .setup-actions {
   justify-content: flex-start;
   flex-wrap: wrap;
-  margin-top: 40px;
+  margin-top: 16px;
 }
 
 .setup-actions .btn:disabled {

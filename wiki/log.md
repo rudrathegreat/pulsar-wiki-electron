@@ -505,4 +505,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-28 | Windows installer | Set the [app version and installer filename](../package.json) for PulsarWiki v0.2.0 x64 and updated the [desktop installation guide](../README.md#windows-desktop-app). |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This entry records the Windows installer version and filename changes from the linked configuration and guide.
+| 2026-12-28 | Settings | Added an [AI provider dropdown](../public/index.html) that shows the selected connection and restores its saved model. See the [selection logic](../agent/provider-settings.js) and [interface test](../test/provider-picker.test.js). |
+
+| 2026-12-28 | Windows installer | Refreshed the original v0.2.0 installer location with the dropdown build and checked its embedded [Settings](../public/index.html) and [provider logic](../agent/provider-settings.js) against the source. |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This entry records the Windows installer correction and verification against the linked source files.

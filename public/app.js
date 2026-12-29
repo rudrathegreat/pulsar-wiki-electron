@@ -391,7 +391,9 @@ function showPanel(name, { historyMode = 'push' } = {}) {
   if (name !== 'document') updateAppHistory(panelUrl(name), historyMode);
   if (name !== state.panel) {
     window.ActiveReading?.closeHelper();
-    if (state.panel === 'settings') $('ads-token').value = '';
+    if (state.panel === 'settings') {
+      for (const id of ['ads-token', 'gemini-key', 'claude-key']) $(id).value = '';
+    }
   }
   state.panel = name;
   document.body.classList.toggle('notebook-mode', name === 'notebooks');
@@ -2818,16 +2820,17 @@ function accountLabel(account) {
 function renderChatGPTSettings() {
   const status = state.chatgpt || {};
   const apiProvider = status.provider === 'gemini' || status.provider === 'claude';
-  const name = status.provider === 'claude' ? 'Claude' : 'Gemini';
-  $('active-provider').textContent = apiProvider ? name + ' API' : 'ChatGPT subscription';
-  $('use-chatgpt').hidden = !apiProvider;
+  $('ai-provider').value = status.provider || 'chatgpt';
   for (const [provider, label, source] of [['gemini', 'Gemini', 'Google AI Studio'], ['claude', 'Claude', 'Claude Console']]) {
+    const selected = status.provider === provider;
+    $(provider + '-form').hidden = !selected;
     const saved = status[provider + 'Saved'];
     $('remove-' + provider).hidden = !saved;
     const input = $(provider + '-key');
+    if (!selected) input.value = '';
     input.required = !saved;
     input.placeholder = saved ? 'Key saved. Paste a replacement or leave blank.' : 'Paste your key from ' + source;
-    $('use-' + provider).textContent = status.provider === provider && saved ? 'Update key or refresh models' : 'Use ' + label;
+    $('use-' + provider).textContent = saved ? 'Update key or refresh models' : 'Connect ' + label;
   }
   dom.chatgptAccount.hidden = apiProvider;
   dom.chatgptAccount.textContent = stripEmoji(accountLabel(status.account));
@@ -2843,12 +2846,14 @@ function renderChatGPTSettings() {
   dom.chatgptModelSave.hidden = !status.ready;
   dom.chatgptConnect.hidden = apiProvider || Boolean(status.connected && status.planEnabled);
   dom.chatgptConnect.textContent = status.savedAccount ? 'Reconnect ChatGPT' : 'Continue with ChatGPT';
-  dom.chatgptNewAccount.hidden = !status.savedAccount;
+  dom.chatgptNewAccount.hidden = apiProvider || !status.savedAccount;
+  $('chatgpt-sign-in').hidden = dom.chatgptConnect.hidden && dom.chatgptNewAccount.hidden;
   dom.chatgptDisconnect.hidden = apiProvider || !status.connected;
-  dom.chatgptForget.hidden = !status.savedAccount;
+  dom.chatgptForget.hidden = apiProvider || !status.savedAccount;
 
+  dom.chatgptConnectionStatus.hidden = apiProvider;
   if (apiProvider) {
-    dom.chatgptConnectionStatus.textContent = status.ready ? name + ' key saved. Choose a model below.' : 'Enter a ' + name + ' API key or switch providers.';
+    dom.chatgptConnectionStatus.textContent = '';
   } else if (status.ready) {
     dom.chatgptConnectionStatus.textContent = 'Connected. Choose any model available to this subscription.';
   } else if (status.connected && !status.planEnabled) {
@@ -2917,7 +2922,10 @@ async function updateAdsSettings(remove = false) {
 
 async function refreshChatGPTStatus({ open = false, message = '' } = {}) {
   try {
-    state.chatgpt = await api.getChatGPTStatus();
+    const previous = state.chatgpt;
+    const status = await api.getChatGPTStatus();
+    if (state.chatgpt !== previous) return;
+    state.chatgpt = status;
     updateAgentUi();
     if (state.panel === 'settings') renderChatGPTSettings();
     if (open) openChatGPTSettings(message);
@@ -3182,17 +3190,26 @@ window.addEventListener('resize', closeThreadMenus);
 $('ads-settings-form').addEventListener('submit', event => { event.preventDefault(); void updateAdsSettings(); });
 $('ads-token-remove').addEventListener('click', () => { void updateAdsSettings(true); });
 async function changeProvider(settings) {
-  const buttons = [$('use-chatgpt'), $('use-gemini'), $('remove-gemini'), $('use-claude'), $('remove-claude'), dom.chatgptModelSave];
-  buttons.forEach(button => { button.disabled = true; });
+  const picker = $('ai-provider');
+  const options = $('provider-options');
+  picker.disabled = true;
+  options.inert = true;
+  options.hidden = Boolean(settings.selectOnly);
+  options.setAttribute('aria-busy', 'true');
   dom.chatgptError.textContent = '';
   try {
     state.chatgpt = await api.updateProvider(settings);
     updateAgentUi();
     renderChatGPTSettings();
   } catch (error) {
+    renderChatGPTSettings();
     dom.chatgptError.textContent = stripEmoji(error.message);
   } finally {
-    buttons.forEach(button => { button.disabled = false; });
+    picker.disabled = false;
+    options.inert = false;
+    options.hidden = false;
+    options.removeAttribute('aria-busy');
+    if (settings.selectOnly) picker.focus();
   }
 }
 
@@ -3206,7 +3223,10 @@ for (const provider of ['gemini', 'claude']) {
   });
   $('remove-' + provider).addEventListener('click', () => { void changeProvider({ provider, remove: true }); });
 }
-$('use-chatgpt').addEventListener('click', () => { void changeProvider({ provider: 'chatgpt' }); });
+$('ai-provider').addEventListener('change', event => {
+  modelUpdateNotice?.remove();
+  void changeProvider({ provider: event.target.value, selectOnly: true });
+});
 dom.chatgptModelSave.addEventListener('click', () => { void saveChatGPTModel(); });
 dom.chatgptConnect.addEventListener('click', () => { window.location.assign('/auth/chatgpt/start'); });
 dom.chatgptNewAccount.addEventListener('click', () => { void useAnotherChatGPTAccount(); });

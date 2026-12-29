@@ -2,9 +2,9 @@
 
 Welcome to the **Pulsar Astronomy Wiki**, a comprehensive knowledge base for pulsar science, observational tools, and relativistic physics.
 
-For PulsarWiki v0.2.0 on Windows, see the [desktop installation guide](../README.md#windows-desktop-app) and [build configuration](../package.json).
+For PulsarWiki v0.2.0 on Windows with the AI provider dropdown, see the [desktop installation guide](../README.md#windows-desktop-app) and [build configuration](../package.json).
 
-Choose Anthropic Claude, Google Gemini or ChatGPT in [Settings](../public/index.html) for AI requests across workspaces. See the [provider setup guide](../README.md#choose-an-ai-provider) for key storage and data sharing.
+Choose ChatGPT, Google Gemini or Anthropic Claude from the **AI provider** dropdown in [Settings](../public/index.html). The [settings panel](../public/app.js) shows the selected provider’s controls across workspaces. See the [provider setup guide](../README.md#choose-an-ai-provider) for key storage and data sharing.
 
 File navigation: source citations and source lists open saved files in the reading workspace; wiki page references in pages and chat link to their pages and share the same link styling, including pulsar names containing plus signs and standalone references formatted as inline code.
 
@@ -135,4 +135,4 @@ All 41 wiki pages were updated to use the two-sentence declaration format. [[log
 ---
 *Last updated: 2026-12-28*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This update links to the Windows installation guide and version configuration.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-28. This update identifies the Windows build that includes the provider dropdown.

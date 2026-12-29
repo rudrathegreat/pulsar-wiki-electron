@@ -654,42 +654,48 @@
       <div class="panel" id="panel-settings">
         <section class="settings-shell" aria-labelledby="chatgpt-settings-title">
           <h2 id="chatgpt-settings-title" tabindex="-1">Settings</h2>
-          <h3>AI provider</h3>
-          <p id="active-provider" class="chatgpt-account" role="status"></p>
-          <p class="chatgpt-connection-status">Applies across workspaces. New requests send relevant files, selections and chat history to the active provider.</p>
-          <button class="btn" type="button" id="use-chatgpt" hidden>Switch to ChatGPT</button>
-          <form id="gemini-form" class="ads-settings">
-            <label for="gemini-key" class="chatgpt-field">Google Gemini API key</label>
-            <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Paste your key from Google AI Studio"/>
-            <p>Saved in plain text in your local user profile. Google API pricing and quotas apply.</p>
-            <div class="chatgpt-connect-actions">
-              <button class="btn btn-primary" id="use-gemini" type="submit">Use Gemini</button>
-              <button class="btn" id="remove-gemini" type="button" hidden>Remove key</button>
-            </div>
-          </form>
-          <form id="claude-form" class="ads-settings">
-            <label for="claude-key" class="chatgpt-field">Anthropic Claude API key</label>
-            <input id="claude-key" type="password" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Paste your key from Claude Console"/>
-            <p>Saved in plain text in your local user profile. Anthropic bills API use separately from Claude subscriptions.</p>
-            <div class="chatgpt-connect-actions">
-              <button class="btn btn-primary" id="use-claude" type="submit">Use Claude</button>
-              <button class="btn" id="remove-claude" type="button" hidden>Remove key</button>
-            </div>
-          </form>
-          <div class="chatgpt-account" id="chatgpt-account"></div>
-          <p class="chatgpt-connection-status" id="chatgpt-connection-status"></p>
-          <div class="chatgpt-connect-actions">
-            <button class="btn btn-primary" id="chatgpt-connect" type="button">Continue with ChatGPT</button>
-            <button class="btn" id="chatgpt-new-account" type="button">Use another account</button>
-          </div>
-          <label class="chatgpt-field" id="chatgpt-model-field">Model
-            <select id="chatgpt-model"></select>
+          <label class="chatgpt-field provider-picker" for="ai-provider">AI provider
+            <select id="ai-provider" aria-describedby="provider-note">
+              <option value="chatgpt">ChatGPT</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="claude">Anthropic Claude</option>
+            </select>
           </label>
-          <div class="setup-error" id="chatgpt-error" role="alert"></div>
-          <div class="setup-actions">
-            <button class="btn btn-danger" id="chatgpt-forget" type="button">Forget account</button>
-            <button class="btn" id="chatgpt-disconnect" type="button">Disconnect</button>
-            <button class="btn btn-primary" id="chatgpt-model-save" type="button">Save model</button>
+          <p id="provider-note" class="chatgpt-connection-status">Applies across workspaces. Requests share relevant files, selections and chat history with this provider.</p>
+          <div id="provider-options">
+            <form id="gemini-form" class="provider-form" hidden>
+              <label for="gemini-key" class="chatgpt-field">Google Gemini API key</label>
+              <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Paste your key from Google AI Studio"/>
+              <p>Saved in plain text in your local user profile. Google API pricing and quotas apply.</p>
+              <div class="chatgpt-connect-actions">
+                <button class="btn btn-primary" id="use-gemini" type="submit">Connect Gemini</button>
+                <button class="btn" id="remove-gemini" type="button" hidden>Remove key</button>
+              </div>
+            </form>
+            <form id="claude-form" class="provider-form" hidden>
+              <label for="claude-key" class="chatgpt-field">Anthropic Claude API key</label>
+              <input id="claude-key" type="password" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Paste your key from Claude Console"/>
+              <p>Saved in plain text in your local user profile. Anthropic bills API use separately from Claude subscriptions.</p>
+              <div class="chatgpt-connect-actions">
+                <button class="btn btn-primary" id="use-claude" type="submit">Connect Claude</button>
+                <button class="btn" id="remove-claude" type="button" hidden>Remove key</button>
+              </div>
+            </form>
+            <div class="chatgpt-account" id="chatgpt-account"></div>
+            <p class="chatgpt-connection-status" id="chatgpt-connection-status"></p>
+            <div class="chatgpt-connect-actions" id="chatgpt-sign-in">
+              <button class="btn btn-primary" id="chatgpt-connect" type="button">Continue with ChatGPT</button>
+              <button class="btn" id="chatgpt-new-account" type="button">Use another account</button>
+            </div>
+            <label class="chatgpt-field" id="chatgpt-model-field">Model
+              <select id="chatgpt-model"></select>
+            </label>
+            <div class="setup-error" id="chatgpt-error" role="alert"></div>
+            <div class="setup-actions">
+              <button class="btn btn-danger" id="chatgpt-forget" type="button">Forget account</button>
+              <button class="btn" id="chatgpt-disconnect" type="button">Disconnect</button>
+              <button class="btn btn-primary" id="chatgpt-model-save" type="button">Save model</button>
+            </div>
           </div>
           <form id="ads-settings-form" class="ads-settings">
             <label class="chatgpt-field" for="ads-token" data-settings-update="nasa-ads-api-token">NASA ADS API token</label>

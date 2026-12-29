@@ -76,23 +76,23 @@ Hover over a graph node to keep that page, its directly linked pages (incoming o
 
 ## Choose an AI provider
 
-Open **Settings** to see the active provider. Changes apply across workspaces, including pending background reviews. Continuing an existing chat sends its history to the selected provider. Requests can also include source files, images, wiki passages and notebook excerpts. There is no automatic failover.
+Open **Settings** and choose an **AI provider** from the dropdown. Only that provider’s connection and model settings appear below. Changes apply across workspaces, including pending background reviews. Continuing an existing chat sends its history to the selected provider. Requests can also include source files, images, wiki passages and notebook excerpts. There is no automatic failover.
 
 ### Anthropic Claude API
 
-Create an API key in the [Claude Console](https://platform.claude.com/settings/keys). Paste it into **Anthropic Claude API key** and select **Use Claude**. PulsarWiki fetches [available models](https://platform.claude.com/docs/en/api/models/list) and initially selects a Sonnet model when available. Choose a different model with **Save model**. API usage is billed separately from Claude subscriptions. No Claude Code installation is required.
+Select **Anthropic Claude**. Create an API key in the [Claude Console](https://platform.claude.com/settings/keys). Paste it into **Anthropic Claude API key** and select **Connect Claude**. PulsarWiki fetches [available models](https://platform.claude.com/docs/en/api/models/list) and initially selects a Sonnet model when available. Choose a different model with **Save model**. API usage is billed separately from Claude subscriptions. No Claude Code installation is required.
 
 PulsarWiki stores Claude and Gemini keys in plain text in the same local user configuration file outside the workspace. Each provider keeps its own model selection. Switching preserves both keys. **Remove key** clears only the corresponding local key. Revoke keys separately in the provider console.
 
 ### Google Gemini API
 
-Paste a [Google AI Studio key](https://aistudio.google.com/apikey) and choose **Use Gemini**. PulsarWiki checks the key against Google's model list and initially prefers a Flash model when available. Choose a model and select **Save model**. Google API quotas and billing apply. Some models may lack tool or attachment support.
+Select **Google Gemini**. Paste a [Google AI Studio key](https://aistudio.google.com/apikey) and choose **Connect Gemini**. PulsarWiki checks the key against Google's model list and initially prefers a Flash model when available. Choose a model and select **Save model**. Google API quotas and billing apply. Some models may lack tool or attachment support.
 
-PulsarWiki saves the key in plain text in `provider.json` beside the ChatGPT registration described below, outside the project. **Switch to ChatGPT** retains the key. **Remove key** deletes it locally and leaves Gemini disconnected if active. To revoke a key, use Google AI Studio.
+PulsarWiki saves the key in plain text in `provider.json` beside the ChatGPT registration described below, outside the project. Selecting **ChatGPT** retains the key. **Remove key** deletes it locally and leaves Gemini disconnected if active. To revoke a key, use Google AI Studio.
 
 ### Connect ChatGPT
 
-1. Open **Settings** and switch to ChatGPT if Gemini is active.
+1. Open **Settings** and choose **ChatGPT** from the **AI provider** dropdown.
 2. Choose **Continue with ChatGPT** and complete the OpenAI authorization page.
 3. Grant the requested ChatGPT plan-usage permission.
 4. Choose one of the subscription models returned for that account and save it.

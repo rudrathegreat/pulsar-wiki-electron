@@ -46,7 +46,7 @@ class ProviderSettings {
 
   invalidateSession() { this.chatgpt.invalidateSession(); }
 
-  async update({ provider, key, model, remove } = {}) {
+  async update({ provider, key, model, remove, selectOnly } = {}) {
     const current = this.config;
     let next;
     if (provider !== undefined && typeof provider !== 'string') throw new ProviderError('Unknown AI provider.');
@@ -55,7 +55,7 @@ class ProviderSettings {
       if (!Object.hasOwn(names, target)) throw new ProviderError('Unknown AI provider.');
       next = { ...current };
       delete next[target];
-    } else if (provider === 'chatgpt') {
+    } else if (provider === 'chatgpt' || (selectOnly === true && Object.hasOwn(names, provider))) {
       next = { ...current, provider };
     } else if (Object.hasOwn(names, provider)) {
       const saved = current[provider] || {};
