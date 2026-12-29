@@ -129,11 +129,11 @@ Ask AI uses the highlight to identify the subject of the question and looks for 
 - [[active-reading]]: PDF reading with highlight helpers, AI responses linked to selected passages, wiki notes, and reference discovery.
 - Private reading connections use the same link styling as other wiki links. The Windows installer includes this fix. [Reading connection rendering](../public/reading.js) [Windows installation and launch](../README.md#windows-desktop-app)
 - PulsarWiki has an amd64 `.deb` installer for Ubuntu and Debian desktops. Launch it from the app menu to start the bundled local server. [Linux installation and launch](../README.md#linux-desktop-app)
-- Pop-up notifications follow the selected theme and disappear after three seconds. [Notification timing](../public/notifications.js) and [theme colours](../public/style.css)
+- [Windows builds](../package.json) update the [v0.2.0 installer](../dist/v0.2.0/PulsarWiki-Setup-v0.2.0-x64.exe) in place. Pop-up notifications follow the selected theme and disappear after three seconds. [Notification timing](../public/notifications.js) and [theme colours](../public/style.css)
 
 All 41 wiki pages were updated to use the two-sentence declaration format. [[log]]
 
 ---
 *Last updated: 2026-12-29*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This update summarises the notification behaviour in the linked interface code.
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This update documents the Windows installer location and notification behaviour using the linked build configuration and interface files.

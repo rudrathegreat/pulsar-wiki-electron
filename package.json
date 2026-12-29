@@ -9,7 +9,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "desktop": "electron .",
-    "build:windows": "electron-builder --win nsis --publish never",
+    "build:windows": "electron-builder --win nsis --x64 --publish never --config.directories.output=dist/v0.2.0",
     "build:linux": "electron-builder --linux deb --x64 --publish never",
     "test": "node --test",
     "build:notebooks": "npm --prefix integrations/jupyterlab ci && npm --prefix integrations/jupyterlab run build"

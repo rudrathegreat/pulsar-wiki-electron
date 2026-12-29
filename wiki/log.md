@@ -511,4 +511,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-29 | Notifications | Updated [pop-ups](../public/app.js) to use a [three-second timeout](../public/notifications.js) and [theme colours](../public/style.css). Added [timing tests](../test/source-notifications.test.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This entry records the notification changes and tests in the linked files.
+| 2026-12-29 | Windows installer | Rebuilt the [v0.2.0 x64 installer](../dist/v0.2.0/PulsarWiki-Setup-v0.2.0-x64.exe) and verified all 20 packaged [interface files](../public/) against the source, including the [notification timer](../public/notifications.js). |
+
+| 2026-12-29 | Windows builds | Removed superseded Windows builds and updated the [build command](../package.json) to overwrite the [v0.2.0 installer](../dist/v0.2.0/PulsarWiki-Setup-v0.2.0-x64.exe) in place. Verified the installer checksum and unpacked interface. |
+
+**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This entry records the Windows build cleanup and checks against the linked build configuration and installer.

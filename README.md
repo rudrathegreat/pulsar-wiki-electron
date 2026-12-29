@@ -14,7 +14,7 @@ npm.cmd run desktop
 npm.cmd run build:windows
 ```
 
-The build writes the installer under `dist/`. The desktop app stores its NASA ADS token in its per-user profile and opens ChatGPT sign-in in the default browser. Return to PulsarWiki after completing sign-in. Live notebooks still use a separate local Python and JupyterLab environment.
+Each Windows build updates [the v0.2.0 installer](dist/v0.2.0/PulsarWiki-Setup-v0.2.0-x64.exe) in place. The desktop app stores its NASA ADS token in its per-user profile and opens ChatGPT sign-in in the default browser. Return to PulsarWiki after completing sign-in. Live notebooks still use a separate local Python and JupyterLab environment.
 
 ## Linux desktop app
 
