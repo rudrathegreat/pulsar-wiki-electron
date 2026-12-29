@@ -515,4 +515,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-29 | Windows builds | Removed superseded Windows builds and updated the [build command](../package.json) to overwrite the [v0.2.0 installer](../dist/v0.2.0/PulsarWiki-Setup-v0.2.0-x64.exe) in place. Verified the installer checksum and unpacked interface. |
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This entry records the Windows build cleanup and checks against the linked build configuration and installer.
+| 2026-12-29 | Sidebar | Matched the bibliography hover highlight to wiki pages in the [sidebar stylesheet](../public/style.css). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update records the sidebar hover change from the application stylesheet.

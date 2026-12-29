@@ -618,7 +618,7 @@ body {
   margin-block-start: 4px;
 }
 
-#sidebar .nav-item:is([data-page], [data-source-file]):hover {
+#sidebar .nav-item:is([data-page], [data-source-file], #wiki-sidebar-references, #source-sidebar-references):hover {
   background: var(--surface-3) !important;
   border-bottom-color: transparent !important;
 }

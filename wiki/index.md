@@ -136,4 +136,6 @@ All 41 wiki pages were updated to use the two-sentence declaration format. [[log
 ---
 *Last updated: 2026-12-29*
 
-**AI declaration**: This wiki page was updated using GPT-6, a model provided by OpenAI and accessed through Codex, on 2026-12-29. This update documents the Windows installer location and notification behaviour using the linked build configuration and interface files.
+The bibliography uses the same [hover highlight](../public/style.css) as wiki pages.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update records the sidebar hover change from the application stylesheet.
