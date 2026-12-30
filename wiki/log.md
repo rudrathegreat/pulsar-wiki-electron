@@ -547,4 +547,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Added a [table size picker and editable cells](../editor/tables.mjs), [muted header placeholders and expansion buttons](../public/style.css), and [Markdown table saving](../editor/markdown.mjs). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the new table controls and Markdown support.
+| 2026-12-30 | Wiki editor | Matched the [table picker fill](../public/style.css) to its border, restored horizontal dividers, [highlighted the active cell](../editor/wiki-editor.js) with the sidebar hover colour and shortened the [buttons](../editor/tables.mjs) to Row and Column. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the changes to table colours, dividers and button labels.

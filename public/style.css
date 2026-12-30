@@ -864,8 +864,9 @@ body {
 .wiki-table .wiki-add:first-of-type { writing-mode: vertical-rl; min-height: 110px; }
 .wiki-table table { height: 100%; counter-reset: column; }
 .wiki-table :is(th, td) {
-  min-width: 8rem; border: 1px solid var(--border); overflow-wrap: anywhere;
+  min-width: 8rem; overflow-wrap: anywhere;
 }
+.wiki-inline:focus .wiki-table :is(th, td).editing { background: var(--surface-3); }
 .wiki-table th { counter-increment: column; position: relative; }
 .wiki-table th:has(> br:only-child)::before {
   content: 'Column ' counter(column); position: absolute; inset-inline: 12px;
@@ -907,9 +908,8 @@ body {
   padding: 0; margin: 0; height: clamp(14px, 3vh, 24px);
   border: 1px solid var(--border) !important; border-radius: 3px;
 }
-.wiki-slash .wiki-table-picker button.active {
-  background: color-mix(in srgb, currentColor 18%, transparent) !important;
-  border-color: currentColor !important;
+.wiki-slash .wiki-table-picker button:is(.active, :enabled:hover) {
+  background: var(--border) !important;
 }
 .wiki-slash:has(> button:not([hidden]))::after {
   content: "";

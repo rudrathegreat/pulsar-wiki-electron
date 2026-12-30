@@ -138,8 +138,7 @@ function decorations(state) {
     ]);
   }
   const active = $from.parent;
-  if (isCell(active)) return null;
-  const attrs = active.type === n.source_block ? { class: 'editing' }
+  const attrs = isCell(active) || active.type === n.source_block ? { class: 'editing' }
     : active.isTextblock && !active.content.size && !active.type.spec.code
       ? { 'data-hint': active.type === n.heading ? 'Heading ' + active.attrs.level : "Type '/' for commands" } : null;
   return attrs && DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), attrs)]);
