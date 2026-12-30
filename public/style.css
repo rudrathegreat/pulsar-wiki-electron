@@ -866,6 +866,18 @@ body {
 .wiki-task > input:checked + div > p { text-decoration: line-through; color: var(--text-3); }
 .wiki-inline:focus .wiki-special.editing > div, .wiki-inline:not(:focus) .wiki-special > pre,
 .wiki-inline .wiki-special:not(.editing) > pre { display: none; }
+.wiki-slash:not([hidden]) + .wiki-inline .wiki-slash-query {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--sidebar-bg);
+}
+.wiki-slash:not([hidden]) + .wiki-inline .wiki-slash-query[data-placeholder]::after {
+  content: attr(data-placeholder);
+  margin-left: 0.4em;
+  color: var(--text-3);
+  pointer-events: none;
+}
 .wiki-slash {
   position: fixed; z-index: 150; padding: 5px; width: min(320px, 95vw); max-height: min(325px, 44vh);
   overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border);

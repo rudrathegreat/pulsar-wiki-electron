@@ -125,6 +125,15 @@ const rules = inputRules({ rules: [
 function decorations(state) {
   const { $from } = state.selection;
   if (!$from.depth) return null;
+  const match = slash(state);
+  if (match?.[0].startsWith('/')) {
+    return DecorationSet.create(state.doc, [
+      Decoration.inline($from.start(), $from.pos, {
+        class: 'wiki-slash-query',
+        ...(!match[1] && { 'data-placeholder': 'Type to Search' }),
+      }),
+    ]);
+  }
   const active = $from.parent;
   const attrs = active.type === n.source_block ? { class: 'editing' }
     : active.isTextblock && !active.content.size && !active.type.spec.code
@@ -172,7 +181,8 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       menu.append(button);
     });
     const rect = view.coordsAtPos(view.state.selection.from);
-    menu.style.left = Math.max(6, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    const left = match[0].startsWith('/') ? view.dom.getBoundingClientRect().left : rect.left;
+    menu.style.left = Math.max(6, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
     menu.children[selected]?.scrollIntoView({ block: 'nearest' });
