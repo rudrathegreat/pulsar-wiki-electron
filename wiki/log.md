@@ -561,4 +561,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Split [code and math commands](../editor/wiki-editor.js) into block and inline options and added [Markdown round-trip tests](../test/wiki-editor.test.mjs). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the editor commands and their tests.
+| 2026-12-31 | Wiki editor | Hid equation delimiters in the [editor](../editor/wiki-editor.js), centered [display math](../public/style.css) and added [tests for saving equations](../test/wiki-editor.test.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the changes to equation editing and the accompanying tests.

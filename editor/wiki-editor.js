@@ -25,7 +25,7 @@ const commands = [
   ['—', 'Divider', 'hr rule', 'horizontal_rule'],
   ['<>', 'Code block', 'code fence', 'code_block'],
   ['`', 'Inline code', 'icode inlinecode', 'inline_code'],
-  ['∑', 'Math block', 'math latex equation', 'source_block', '$$\n\n$$'],
+  ['∑', 'Math block', 'math latex equation', 'math_block'],
   ['𝑥', 'Inline math', 'imath inlinemath latex equation', 'inline_math'],
   ['▦', 'Table', 'table grid', 'table'],
   ['[[', 'Wiki link', 'wiki page reference', 'wiki'],
@@ -66,10 +66,8 @@ function applyCommand(view, [, , , type, param]) {
   } else if (type === 'table') {
     block = [createTable(param), paragraph];
     pos += 2;
-  } else if (type === 'source_block' || type === 'code_block') {
-    const code = n[type].create(null, param ? schema.text(param) : null);
-    block = [code, paragraph];
-    if (param) pos += 3;
+  } else if (type === 'math_block' || type === 'code_block') {
+    block = [n[type].create(), paragraph];
   } else {
     const checked = type === 'task' ? false : null;
     block = n[type === 'task' ? 'bullet_list' : type].create({ tight: true }, n.list_item.create({ checked }, paragraph));
@@ -101,10 +99,13 @@ function sourceBlock(node, view, getPos) {
   const preview = document.createElement('div');
   preview.contentEditable = 'false';
   dom.className = 'wiki-special';
+  const math = node.type === n.math_block;
+  if (math) dom.classList.add('wiki-math');
   dom.append(preview, contentDOM);
   function update(next) {
-    if (next.type !== n.source_block) return false;
-    preview.innerHTML = renderMd(next.textContent);
+    if (next.type !== node.type) return false;
+    if (math) preview.textContent = next.textContent.trim() ? '$$' + next.textContent + '$$' : '';
+    else preview.innerHTML = renderMd(next.textContent);
     typesetMath(preview);
     return true;
   }
@@ -142,7 +143,7 @@ function decorations(state) {
     ]);
   }
   const active = $from.parent;
-  const attrs = isCell(active) || active.type === n.source_block ? { class: 'editing' }
+  const attrs = isCell(active) || active.type === n.source_block || active.type === n.math_block ? { class: 'editing' }
     : active.isTextblock && !active.content.size && !active.type.spec.code
       ? { 'data-hint': active.type === n.heading ? 'Heading ' + active.attrs.level : "Type '/' for commands" } : null;
   return attrs && DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), attrs)]);
@@ -203,7 +204,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       list.hidden = true;
       form.hidden = false;
       input.name = command[3];
-      input.placeholder = command[3] === 'inline_math' ? 'LaTeX without $ delimiters' : 'Inline code';
+      input.placeholder = command[3] === 'inline_math' ? '' : 'Inline code';
       input.setAttribute('aria-label', command[1]);
       input.value = '';
       input.focus();
@@ -303,7 +304,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     ] }),
     nodeViews: {
       table: tableView,
-      list_item: listItem, source_block: sourceBlock,
+      list_item: listItem, source_block: sourceBlock, math_block: sourceBlock,
       formula(node) {
         const dom = document.createElement('span');
         dom.textContent = node.attrs.source;

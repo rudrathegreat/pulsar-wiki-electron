@@ -904,6 +904,16 @@ body {
 .wiki-task > input:checked + div > p { text-decoration: line-through; color: var(--text-3); }
 .wiki-inline:focus .wiki-special.editing > div, .wiki-inline:not(:focus) .wiki-special > pre,
 .wiki-inline .wiki-special:not(.editing) > pre { display: none; }
+.wiki-inline .wiki-math > pre,
+.wiki-inline .wiki-math > div {
+  text-align: center;
+  min-height: 1lh;
+}
+.wiki-inline .wiki-math > pre {
+  background: transparent;
+  border: 0;
+  font: inherit;
+}
 .wiki-slash:not([hidden]) + .wiki-inline .wiki-slash-query {
   padding: 4px 7px;
   border-radius: 5px;

@@ -72,9 +72,22 @@ test('display equations retain source and untouched tables retain original marku
   const equation = '$$\na_i = b_1\n- c\n$$';
   const table = '| a | b |\n| :- | -: |\n| 1 | 2 |';
   const { doc, tr, write } = edit(equation + '\n\n' + table);
-  assert.equal(doc.firstChild.type, schema.nodes.source_block);
+  assert.equal(doc.firstChild.type, schema.nodes.math_block);
+  assert.equal(doc.firstChild.textContent, 'a_i = b_1\n- c');
   assert.equal(doc.child(1).type, schema.nodes.table);
-  assert.equal(write(tr.insertText('x', 4).doc), equation.replace('a_i', 'xa_i') + '\n\n' + table);
+  assert.equal(write(tr.insertText('x', 1).doc), equation.replace('a_i', 'xa_i') + '\n\n' + table);
+});
+
+test('math blocks start blank and keep delimiters outside editable text', () => {
+  const blank = schema.nodes.math_block.create();
+  assert.equal(blank.textContent, '');
+  const { tr, write } = edit('');
+  assert.equal(write(tr.insert(0, blank).doc), '$$\n\n$$');
+  for (const source of ['$$x$$', '\\[x\\]', '$$\r\nx\r\n$$', '\\[\nx\n\\]']) {
+    const page = edit(source);
+    assert.equal(page.doc.firstChild.textContent, 'x');
+    assert.equal(page.write(page.tr.insertText('y', 1).doc), source.replace('x', 'yx'));
+  }
 });
 
 test('tables add a separate header and grow without saving placeholders', () => {

@@ -33,6 +33,11 @@ export const schema = new Schema({
       table_cell: cellSpec('td'),
       formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
       source_block: { group: 'block', content: 'text*', marks: '', code: true, defining: true, toDOM: () => ['pre', 0] },
+      math_block: {
+        group: 'block', content: 'text*', marks: '', code: true, defining: true,
+        attrs: { open: { default: '$$\n' }, close: { default: '\n$$' } },
+        toDOM: () => ['pre', 0],
+      },
     }),
   marks: marks.update('link', {
     ...marks.get('link'),
@@ -62,9 +67,17 @@ md.block.ruler.before('fence', 'display_math', (state, start, end, silent) => {
   while (last < end && !state.getLines(last, last + 1, 0, false).trim().slice(last === start ? 2 : 0).endsWith(close)) last++;
   if (last === end) return false;
   if (!silent) {
-    const token = state.push('source_block', '', 0);
+    const token = state.push('math_block', '', 0);
     token.map = [start, last + 1];
-    token.content = state.getLines(start, last + 1, state.blkIndent, false);
+    const raw = state.getLines(start, last + 1, state.blkIndent, false).trim();
+    const body = raw.slice(2, -2);
+    const multiline = start !== last;
+    token.meta = {
+      open: raw.slice(0, 2) + (multiline ? '\n' : ''),
+      close: (multiline ? '\n' : '') + close,
+    };
+    // MarkdownParser removes one trailing newline from standalone tokens.
+    token.content = body.replace(/^\n|\n$/g, '') + '\n';
     state.line = last + 1;
   }
   return true;
@@ -92,7 +105,7 @@ const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
   softbreak: { node: 'hard_break' },
   s: { mark: 'strike' },
   formula: { node: 'formula', getAttrs: token => ({ source: token.content }) },
-  source_block: { block: 'source_block', noCloseToken: true },
+  math_block: { block: 'math_block', noCloseToken: true, getAttrs: token => token.meta },
   list_item: { block: 'list_item', getAttrs(token, tokens, i) {
     const first = tokens[i + 1]?.type === 'paragraph_open' && tokens[i + 2]?.children?.[0];
     const task = first && first.type === 'text' && /^\[([ xX])\](?: |$)/.exec(first.content);
@@ -134,6 +147,10 @@ const serializer = new MarkdownSerializer({
   },
   formula(state, node) { state.write(node.attrs.source); },
   source_block(state, node) { state.write(node.textContent); state.closeBlock(node); },
+  math_block(state, node) {
+    state.write(node.attrs.open + node.textContent + node.attrs.close);
+    state.closeBlock(node);
+  },
   hard_break(state) { state.write('\n'); },
   bullet_list(state, node) { state.renderList(node, '  ', () => '- '); },
   list_item(state, node) {
