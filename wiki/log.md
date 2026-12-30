@@ -541,4 +541,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Added [editable callouts](../editor/markdown.mjs), a disabled /ai command and a fixed Close menu button with an Esc hint to the [slash menu](../editor/wiki-editor.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the new slash menu controls and callout support.
+| 2026-12-30 | Wiki editor | Removed the callout border and added a top border to Close menu in the [editor styles](../public/style.css). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the changes to the callout and Close menu borders.
