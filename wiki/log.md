@@ -535,4 +535,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Removed the [search prompt](../public/style.css) border, applied a solid background and reduced placeholder opacity to 55%. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the revised slash search styling.
+| 2026-12-30 | Wiki editor | Increased the [slash prompt’s vertical padding](../public/style.css) from 2px to 3px. |
+
+| 2026-12-30 | Wiki editor | Increased [slash prompt padding](../public/style.css) to 4px vertically and 7px horizontally. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the padding increase on all four sides of the slash prompt.

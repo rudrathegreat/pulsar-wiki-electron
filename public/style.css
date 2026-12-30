@@ -867,7 +867,7 @@ body {
 .wiki-inline:focus .wiki-special.editing > div, .wiki-inline:not(:focus) .wiki-special > pre,
 .wiki-inline .wiki-special:not(.editing) > pre { display: none; }
 .wiki-slash:not([hidden]) + .wiki-inline .wiki-slash-query {
-  padding: 2px 6px;
+  padding: 4px 7px;
   border-radius: 5px;
   background: var(--surface);
 }

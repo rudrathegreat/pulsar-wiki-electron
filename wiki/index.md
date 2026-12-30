@@ -148,4 +148,4 @@ The [grey placeholder](../public/style.css) shows the size and weight of the tex
 
 Type `/` to see the muted [Type to Search prompt](../public/style.css) on a solid background. The [command menu](../editor/wiki-editor.js) stays aligned with the editor’s left edge as you type.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the search prompt’s solid background and muted text.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the search prompt and links to the stylesheet that sets its horizontal and vertical padding.
