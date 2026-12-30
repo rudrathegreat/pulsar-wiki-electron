@@ -844,12 +844,14 @@ body {
 .wiki-inline { outline: none; min-height: 7rem; cursor: text; }
 .wiki-add-row { display: flex; justify-content: center; align-items: center; height: 5rem; }
 .wiki-add-row button {
-  width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 50%;
-  background: var(--surface); color: var(--text-2); font-size: 22px; line-height: 1;
-  cursor: pointer; opacity: 0; transition: opacity 120ms;
+  width: 100%; min-height: 36px; font: 14px var(--font);
+  cursor: pointer; opacity: 0;
 }
 .wiki-add-row:hover button, .wiki-add-row button:focus-visible { opacity: 1; }
-.wiki-add-row button:hover { background: var(--surface-2); color: var(--text-1); }
+.wiki-add-row button:hover:not(:disabled) {
+  background-color: var(--surface) !important;
+  border-color: var(--surface) !important;
+}
 @media (hover: none) { .wiki-add-row button { opacity: 1; } }
 .wiki-inline a[href] { cursor: pointer; }
 .wiki-inline:focus [data-hint]::before, .wiki-inline:not(:focus) > p:last-child:has(> br:only-child)::before {

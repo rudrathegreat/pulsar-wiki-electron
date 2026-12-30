@@ -229,7 +229,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   row.className = 'wiki-add-row';
   const add = document.createElement('button');
   add.type = 'button';
-  add.textContent = '+';
+  add.textContent = '+ Add block';
   add.setAttribute('aria-label', 'Add block at end of page');
   add.setAttribute('aria-haspopup', 'listbox');
   add.onclick = () => {
