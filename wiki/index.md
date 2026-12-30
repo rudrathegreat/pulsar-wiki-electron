@@ -158,8 +158,8 @@ In dark mode, table headers are transparent. The [rounded highlight](../public/s
 
 Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for **Code block** (`/code`) or **Math block** (`/math`). Within a sentence, type `/icode` for **Inline code** or `/imath` for **Inline math** after a space. Press Enter, type the code or LaTeX without delimiters, then press Enter to insert it.
 
-Both [math commands](../editor/wiki-editor.js) start with a blank field. Type only the LaTeX. `/math` centers the equation on its own line, and `/imath` keeps it within the sentence.
+With [inline math](../editor/wiki-editor.js) (`/imath`), type LaTeX directly in the highlighted part of the sentence. Press **Escape** to cancel. Use `/math` for a centered equation on its own line.
 
-In a [math block](../editor/wiki-editor.js), press **Shift+Enter** to render the equation and move to the next block.
+Press **Shift+Enter** to [render the equation](../editor/wiki-editor.js). With `/math`, the cursor moves to the next block. With `/imath`, you can continue typing text immediately after the equation on the same line.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains equation entry and the shortcut for leaving a math block.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to type and cancel an equation within a sentence.

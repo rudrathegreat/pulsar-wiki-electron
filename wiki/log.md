@@ -565,4 +565,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki editor | Matched the [math block background](../public/style.css) to focused table cells and added [Shift+Enter](../editor/wiki-editor.js) to render the equation and move to the next block. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the math block highlight and keyboard shortcut.
+| 2026-12-31 | Wiki editor | Matched the [inline math highlight](../public/style.css) to focused table cells and added [Shift+Enter](../editor/wiki-editor.js) to resume typing on the same line. |
+
+| 2026-12-31 | Wiki editor | Replaced the [inline math popup](../editor/wiki-editor.js) with direct typing in the sentence and added [editing tests](../test/wiki-editor.test.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the inline math popup and the editing tests.

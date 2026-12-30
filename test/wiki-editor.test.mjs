@@ -2,9 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { createTable, extendTable } from '../editor/tables.mjs';
-import { readPage, schema, selectAppendParagraph, insertInline, exitMathBlock } from '../editor/markdown.mjs';
+import { readPage, schema, selectAppendParagraph, insertInlineCode, exitMathBlock,
+  startInlineMath, finishInlineMath } from '../editor/markdown.mjs';
+
+test('inline math is typed directly in the paragraph and can be cancelled', () => {
+  const { tr, write } = edit('See /imath here');
+  tr.setSelection(TextSelection.create(tr.doc, 11));
+  startInlineMath(tr, 6);
+  assert.equal(tr.selection.$from.parent.type, schema.nodes.inline_math);
+  assert.equal(tr.selection.$from.parent.textContent, '');
+  tr.insertText('a_i');
+  assert.equal(write(tr.doc), 'See $a_i$ here');
+  finishInlineMath(tr, tr.selection.$from.before(), true).insertText('text');
+  assert.equal(write(tr.doc), 'See text here');
+});
 
 test('inline commands replace only the query and leave the cursor in ordinary text', () => {
+  function insertInline(tr, length, type, value) {
+    if (type === 'inline_code') return insertInlineCode(tr, length, value);
+    return finishInlineMath(startInlineMath(tr, length).insertText(value));
+  }
   for (const [type, query, value, expected] of [
     ['inline_code', '/icode', 'a_b()', '`a_b()`'],
     ['inline_math', '/imath', 'x_i', '$x_i$'],

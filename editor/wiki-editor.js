@@ -5,7 +5,8 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInline, exitMathBlock } from './markdown.mjs';
+import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInlineCode, exitMathBlock,
+  startInlineMath, finishInlineMath } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 
@@ -179,13 +180,14 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     e.preventDefault();
     if (!input.value.trim()) return;
     const length = slash(view.state)?.[0].length ?? 0;
-    const tr = insertInline(view.state.tr, length, input.name, input.value);
+    const tr = insertInlineCode(view.state.tr, length, input.value);
     resetPicker();
     view.focus();
     view.dispatch(tr.scrollIntoView());
   };
   form.onkeydown = e => {
-    if (e.key === 'Escape' && !e.isComposing) {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
       e.preventDefault();
       dismiss();
     }
@@ -200,11 +202,17 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
   function choose(command) {
-    if (isInline(command[3])) {
+    if (command[3] === 'inline_math') {
+      const length = slash(view.state)?.[0].length ?? 0;
+      view.dispatch(startInlineMath(view.state.tr, length).scrollIntoView());
+      view.focus();
+      return;
+    }
+    if (command[3] === 'inline_code') {
       list.hidden = true;
       form.hidden = false;
       input.name = command[3];
-      input.placeholder = command[3] === 'inline_math' ? '' : 'Inline code';
+      input.placeholder = 'Inline code';
       input.setAttribute('aria-label', command[1]);
       input.value = '';
       input.focus();
@@ -304,7 +312,21 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
           return true;
         },
       }), keymap(baseKeymap),
-      new Plugin({ props: { decorations } }),
+      new Plugin({
+        props: { decorations },
+        appendTransaction(transactions, previous, state) {
+          // Finish the draft when the cursor leaves it by mouse or arrow key.
+          const { $from } = previous.selection;
+          if ($from.parent.type !== n.inline_math) return;
+          let start = $from.before();
+          for (const tr of transactions) start = tr.mapping.map(start);
+          const draft = state.doc.nodeAt(start);
+          if (draft?.type !== n.inline_math) return;
+          const { from, to } = state.selection;
+          if (from > start && to < start + draft.nodeSize) return;
+          return finishInlineMath(state.tr, start);
+        },
+      }),
     ] }),
     nodeViews: {
       table: tableView,
@@ -318,6 +340,15 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       },
     },
     handleKeyDown(view, event) {
+      const { $from } = view.state.selection;
+      if (!event.isComposing && $from.parent.type === n.inline_math &&
+          (event.key === 'Enter' || event.key === 'Escape' ||
+            (event.key === 'Backspace' && !$from.parent.content.size))) {
+        const start = $from.before();
+        const tr = finishInlineMath(view.state.tr, start, event.key === 'Escape');
+        view.dispatch(tr.scrollIntoView());
+        return true;
+      }
       if (menu.hidden || event.isComposing) return false;
       if (event.key === 'Escape') { dismiss(); return true; }
       if (!picker.dom.hidden) return picker.keydown(event.key);
