@@ -533,4 +533,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Anchored the [slash menu](../editor/wiki-editor.js) to the editor’s left edge and added a [boxed search prompt](../public/style.css). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the slash menu alignment and search prompt changes.
+| 2026-12-30 | Wiki editor | Removed the [search prompt](../public/style.css) border, applied a solid background and reduced placeholder opacity to 55%. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the revised slash search styling.

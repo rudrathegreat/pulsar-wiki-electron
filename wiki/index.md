@@ -146,6 +146,6 @@ The [slash menu](../editor/wiki-editor.js) shows shortcuts on the right. Type `/
 
 The [grey placeholder](../public/style.css) shows the size and weight of the text you’ll type in the selected block.
 
-Type `/` to see the boxed [Type to Search prompt](../public/style.css). The [command menu](../editor/wiki-editor.js) stays aligned with the editor’s left edge as you type.
+Type `/` to see the muted [Type to Search prompt](../public/style.css) on a solid background. The [command menu](../editor/wiki-editor.js) stays aligned with the editor’s left edge as you type.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the slash search prompt and menu alignment.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the search prompt’s solid background and muted text.
