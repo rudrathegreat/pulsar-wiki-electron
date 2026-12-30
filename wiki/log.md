@@ -549,4 +549,14 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Matched the [table picker fill](../public/style.css) to its border, restored horizontal dividers, [highlighted the active cell](../editor/wiki-editor.js) with the sidebar hover colour and shortened the [buttons](../editor/tables.mjs) to Row and Column. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the changes to table colours, dividers and button labels.
+| 2026-12-30 | Wiki tables | Removed the [header background](../public/style.css) in dark mode while keeping the active cell highlight. |
+
+| 2026-12-30 | Wiki editor | Rounded the [active cell highlight](../public/style.css) and inset it by 4 pixels on all sides. |
+
+| 2026-12-30 | Wiki editor | Added a [150 ms fade](../public/style.css) to the active cell highlight and disabled it for reduced motion. |
+
+| 2026-12-30 | Wiki editor | Restored the plus signs on the [+ Row and + Column buttons](../editor/tables.mjs). |
+
+| 2026-12-30 | Wiki editor | Extended [tables](../public/style.css) to the full text width and added 12 pixels of space between the table and each button. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the table width and button spacing changes.

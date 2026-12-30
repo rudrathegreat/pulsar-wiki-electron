@@ -857,17 +857,38 @@ body {
 }
 @media (hover: none) { .wiki-add { opacity: 1; } }
 .wiki-table {
-  display: grid; grid-template-columns: minmax(0, 1fr) 36px;
-  gap: 6px; margin: 1em 0;
+  --button-width: 36px;
+  --button-gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--button-width);
+  gap: var(--button-gap);
+  margin-block: 1em;
+  /* Place the column button in the page gutter and keep the gap hoverable. */
+  margin-right: calc(-1 * (var(--button-width) + var(--button-gap)));
 }
 .wiki-table > div { overflow-x: auto; }
 .wiki-table .wiki-add:first-of-type { writing-mode: vertical-rl; min-height: 110px; }
 .wiki-table table { height: 100%; counter-reset: column; }
 .wiki-table :is(th, td) {
   min-width: 8rem; overflow-wrap: anywhere;
+  position: relative;
+  isolation: isolate;
 }
-.wiki-inline:focus .wiki-table :is(th, td).editing { background: var(--surface-3); }
-.wiki-table th { counter-increment: column; position: relative; }
+.wiki-table :is(th, td)::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.wiki-inline:focus .wiki-table :is(th, td).editing::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .wiki-table :is(th, td)::after { transition: opacity var(--transition); }
+}
+.wiki-table th { counter-increment: column; }
 .wiki-table th:has(> br:only-child)::before {
   content: 'Column ' counter(column); position: absolute; inset-inline: 12px;
   opacity: .45; pointer-events: none;
@@ -1193,8 +1214,11 @@ body {
   font-size: 13px;
 }
 
-.md-body th {
+[data-theme="light"] .md-body th {
   background: var(--surface-2);
+}
+
+.md-body th {
   padding: 8px 12px;
   text-align: left;
   font-weight: 600;

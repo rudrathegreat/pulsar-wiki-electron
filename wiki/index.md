@@ -150,6 +150,10 @@ Type `/` to see the muted [Type to Search prompt](../public/style.css) on a soli
 
 Use [/callout](../editor/wiki-editor.js) to highlight text with a [shaded background](../public/style.css). The /ai command is disabled. Press Esc or select **Close menu** below the divider to dismiss the menu.
 
-Type `/table` and select **Table** to [choose the table size](../editor/tables.mjs). The editor adds a header above the rows you select. The [shaded cell](../public/style.css) shows where you’re typing. Use Tab or Shift+Tab to move between cells. Choose **Row** below the table or **Column** on the right to expand it.
+Type `/table` and select **Table** to [choose the table size](../editor/tables.mjs). The editor adds a header above the rows you select. The [shaded cell](../public/style.css) shows where you’re typing. Use Tab or Shift+Tab to move between cells. Choose **+ Row** below the table or **+ Column** on the right to expand it.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update explains the active cell highlight and the new table button labels.
+In dark mode, table headers are transparent. The [rounded highlight](../public/style.css) leaves a small gap on all sides of the active cell and fades between cells unless you prefer reduced motion.
+
+[Tables](../public/style.css) span the full text width. The **+ Column** button sits in the right margin.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the table width and column button placement.

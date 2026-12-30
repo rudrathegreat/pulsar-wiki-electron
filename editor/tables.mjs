@@ -58,7 +58,7 @@ export function tableView(node, view, getPos) {
     button.contentEditable = 'false';
     button.type = 'button';
     button.className = 'wiki-add';
-    button.textContent = column ? 'Column' : 'Row';
+    button.textContent = column ? '+ Column' : '+ Row';
     button.onmousedown = event => event.preventDefault();
     button.onclick = () => {
       view.dispatch(extendTable(view.state.tr, getPos(), column));
