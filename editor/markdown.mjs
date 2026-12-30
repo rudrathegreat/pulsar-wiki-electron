@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it';
-import { TextSelection } from 'prosemirror-state';
+import { Selection, TextSelection } from 'prosemirror-state';
 import { Schema } from 'prosemirror-model';
 import { schema as basic, MarkdownParser, MarkdownSerializer, defaultMarkdownParser, defaultMarkdownSerializer } from 'prosemirror-markdown';
 
@@ -175,6 +175,12 @@ export function insertInline(tr, queryLength, type, value) {
   tr.replaceWith(start, end, node);
   return tr.setSelection(TextSelection.create(tr.doc, start + node.nodeSize))
     .removeStoredMark(schema.marks.code);
+}
+
+export function exitMathBlock(tr) {
+  const after = tr.selection.$from.after();
+  if (after === contentEnd(tr.doc)) return selectAppendParagraph(tr);
+  return tr.setSelection(Selection.near(tr.doc.resolve(after), 1));
 }
 
 export function selectAppendParagraph(tr) {

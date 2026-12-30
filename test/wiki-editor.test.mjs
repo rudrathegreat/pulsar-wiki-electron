@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { createTable, extendTable } from '../editor/tables.mjs';
-import { readPage, schema, selectAppendParagraph, insertInline } from '../editor/markdown.mjs';
+import { readPage, schema, selectAppendParagraph, insertInline, exitMathBlock } from '../editor/markdown.mjs';
 
 test('inline commands replace only the query and leave the cursor in ordinary text', () => {
   for (const [type, query, value, expected] of [
@@ -87,6 +87,19 @@ test('math blocks start blank and keep delimiters outside editable text', () => 
     const page = edit(source);
     assert.equal(page.doc.firstChild.textContent, 'x');
     assert.equal(page.write(page.tr.insertText('y', 1).doc), source.replace('x', 'yx'));
+  }
+});
+
+test('leaving display math moves to the next block without splitting the equation', () => {
+  const equation = '$$\nx^2\n$$';
+  for (const tail of ['', '\n\nNext', '\n\n**AI declaration**: Original. Details.']) {
+    const { tr, write } = edit(equation + tail);
+    tr.setSelection(TextSelection.create(tr.doc, 2));
+    exitMathBlock(tr);
+    assert.equal(tr.selection.$from.parent, tr.doc.child(1));
+    assert.equal(tr.selection.$from.parentOffset, 0);
+    assert.equal(tr.docChanged, false);
+    assert.equal(write(tr.insertText('Here').doc), equation + '\n\nHere' + tail.replace(/^\n\nNext$/, 'Next'));
   }
 });
 

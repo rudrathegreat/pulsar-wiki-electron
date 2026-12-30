@@ -563,4 +563,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki editor | Hid equation delimiters in the [editor](../editor/wiki-editor.js), centered [display math](../public/style.css) and added [tests for saving equations](../test/wiki-editor.test.mjs). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the changes to equation editing and the accompanying tests.
+| 2026-12-31 | Wiki editor | Matched the [math block background](../public/style.css) to focused table cells and added [Shift+Enter](../editor/wiki-editor.js) to render the equation and move to the next block. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the math block highlight and keyboard shortcut.

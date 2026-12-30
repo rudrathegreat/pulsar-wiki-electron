@@ -160,4 +160,6 @@ Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for *
 
 Both [math commands](../editor/wiki-editor.js) start with a blank field. Type only the LaTeX. `/math` centers the equation on its own line, and `/imath` keeps it within the sentence.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to enter centered and inline equations.
+In a [math block](../editor/wiki-editor.js), press **Shift+Enter** to render the equation and move to the next block.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains equation entry and the shortcut for leaving a math block.

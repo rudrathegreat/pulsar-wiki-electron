@@ -910,7 +910,8 @@ body {
   min-height: 1lh;
 }
 .wiki-inline .wiki-math > pre {
-  background: transparent;
+  background: var(--surface-3);
+  border-radius: var(--radius-sm);
   border: 0;
   font: inherit;
 }

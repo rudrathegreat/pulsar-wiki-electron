@@ -5,7 +5,7 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInline } from './markdown.mjs';
+import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInline, exitMathBlock } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 
@@ -294,6 +294,10 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         Tab: chainCommands(moveCell(1), sinkListItem(n.list_item)),
         'Shift-Tab': chainCommands(moveCell(-1), liftListItem(n.list_item)),
         'Shift-Enter': (state, dispatch) => {
+          if (state.selection.$from.parent.type === n.math_block) {
+            dispatch(exitMathBlock(state.tr).scrollIntoView());
+            return true;
+          }
           if (isCell(state.selection.$from.parent)) return moveCell(-1)(state, dispatch);
           if (state.selection.$from.parent.type.spec.code) return false;
           dispatch(state.tr.replaceSelectionWith(n.hard_break.create()).scrollIntoView());
