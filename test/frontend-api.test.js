@@ -342,3 +342,9 @@ test('paper search requests one JSON result set', async () => {
   });
   assert.equal((await api.searchSources('topic')).results[0].id, 'best');
 });
+test('callouts display a box without the Markdown marker', () => {
+  const html = loadClientHelpers().renderMd('> [!NOTE]\n> **Important**\n\n> Ordinary');
+  assert.match(html, /<blockquote class="wiki-callout"><p><strong>Important<\/strong>/);
+  assert.match(html, /<blockquote>\s*<p>Ordinary/);
+  assert.doesNotMatch(html, /\[!NOTE\]/);
+});

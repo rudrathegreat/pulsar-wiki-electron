@@ -58,3 +58,11 @@ test('display equations and tables keep their editable markup', () => {
   assert.equal(doc.child(1).type, schema.nodes.source_block);
   assert.equal(write(tr.insertText('x', 4).doc), equation.replace('a_i', 'xa_i') + '\n\n' + table);
 });
+test('callouts preserve formatting and remain distinct from ordinary quotes', () => {
+  const text = '> [!NOTE]\n> **Important**\n>\n> Second paragraph\n\n> Quote';
+  const { doc, write, tr } = edit(text);
+  assert.equal(doc.firstChild.attrs.callout, true);
+  assert.equal(doc.child(1).attrs.callout, false);
+  assert.equal(doc.firstChild.firstChild.textContent, 'Important');
+  assert.equal(write(tr.insertText('!', 11).doc), text.replace('Important', 'Important!'));
+});

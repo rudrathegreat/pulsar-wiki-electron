@@ -7,6 +7,12 @@ const nodes = basic.spec.nodes;
 const marks = basic.spec.marks;
 export const schema = new Schema({
   nodes: nodes.update('heading', { ...nodes.get('heading'), content: 'inline*' })
+    .update('blockquote', {
+      ...nodes.get('blockquote'),
+      attrs: { callout: { default: false } },
+      parseDOM: [{ tag: 'blockquote', getAttrs: dom => ({ callout: dom.classList.contains('wiki-callout') }) }],
+      toDOM: node => ['blockquote', { class: node.attrs.callout ? 'wiki-callout' : null }, 0],
+    })
     .update('list_item', { ...nodes.get('list_item'), attrs: { checked: { default: null } } })
     .update('image', { ...nodes.get('image'), toDOM: node => ['span', node.attrs.alt || 'Image'] })
     .append({
@@ -51,6 +57,13 @@ md.block.ruler.before('fence', 'display_math', (state, start, end, silent) => {
 
 const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
   ...defaultMarkdownParser.tokens,
+  blockquote: { block: 'blockquote', getAttrs(token, tokens, i) {
+    const parts = tokens[i + 1]?.type === 'paragraph_open' && tokens[i + 2]?.children;
+    if (parts?.[0]?.type !== 'text' || parts[0].content !== '[!NOTE]') return {};
+    if (parts.length > 1 && parts[1].type !== 'softbreak') return {};
+    parts.splice(0, 2);
+    return { callout: true };
+  } },
   softbreak: { node: 'hard_break' },
   s: { mark: 'strike' },
   formula: { node: 'formula', getAttrs: token => ({ source: token.content }) },
@@ -66,6 +79,15 @@ const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
 
 const serializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
+  blockquote(state, node) {
+    state.wrapBlock('> ', null, node, () => {
+      if (node.attrs.callout) {
+        state.write('[!NOTE]');
+        state.ensureNewLine();
+      }
+      state.renderContent(node);
+    });
+  },
   formula(state, node) { state.write(node.attrs.source); },
   source_block(state, node) { state.write(node.textContent); state.closeBlock(node); },
   hard_break(state) { state.write('\n'); },

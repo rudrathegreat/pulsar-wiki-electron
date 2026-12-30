@@ -64,7 +64,10 @@ function postProcessHtml(html, expressions = []) {
     processed = processed.replaceAll(`PULSARWIKIMATH${index}TOKEN`, safeExpression);
   });
   const safeHtml = typeof window !== 'undefined' && window.ActiveReading ? window.ActiveReading.sanitizeHtml(processed) : processed;
-  return safeHtml.replace(/<table>/g, '<div class="md-table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
+  return safeHtml
+    .replace(/<blockquote>\s*<p>\[!NOTE\](?:<br>\n?|<\/p>)/g,
+      match => '<blockquote class="wiki-callout">' + (match.endsWith('</p>') ? '' : '<p>'))
+    .replace(/<table>/g, '<div class="md-table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
 }
 
 function renderMd(content) {

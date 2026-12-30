@@ -19,6 +19,8 @@ const commands = [
   ['1.', 'Numbered list', 'ol ordered', 'ordered_list'],
   ['☐', 'To-do list', 'todo task checkbox checklist', 'task'],
   ['❝', 'Quote', 'quote blockquote', 'blockquote'],
+  ['ⓘ', 'Callout', 'callout note box', 'blockquote', true],
+  ['✦', 'AI', 'ai', 'disabled'],
   ['—', 'Divider', 'hr rule', 'horizontal_rule'],
   ['<>', 'Code block', 'code fence', 'code_block'],
   ['▦', 'Table', 'table grid', 'source_block', '| Column 1 | Column 2 |\n| --- | --- |\n|   |   |'],
@@ -51,7 +53,7 @@ function applyCommand(view, [, , , type, param]) {
   if (type === 'heading') block = n.heading.create({ level: param }, tail);
   else if (type === 'paragraph') block = paragraph;
   else if (type === 'blockquote') {
-    block = n.blockquote.create(null, paragraph);
+    block = n.blockquote.create({ callout: !!param }, paragraph);
     pos++;
   } else if (type === 'horizontal_rule') {
     block = [n.horizontal_rule.create(), paragraph];
@@ -146,10 +148,22 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const menu = document.createElement('div');
   menu.className = 'wiki-slash';
   menu.hidden = true;
-  menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', 'Insert block');
+  const list = document.createElement('div');
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Insert block');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.innerHTML = '<b aria-hidden="true">×</b>Close menu<kbd>Esc</kbd>';
+  close.setAttribute('aria-keyshortcuts', 'Escape');
+  close.onmousedown = e => e.preventDefault();
+  close.onclick = dismiss;
+  menu.append(list, close);
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
+  function dismiss() {
+    adding = false;
+    dismissed = menu.hidden = true;
+  }
   function showMenu() {
     const match = adding ? ['', ''] : slash(view.state);
     if (!match) dismissed = false;
@@ -161,10 +175,13 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         .map(page => ['[[', page.name, '', 'page', page.name])
       : commands.filter(([, title, aliases]) => (title + ' ' + aliases).toLowerCase().includes(query));
     if (!matches.length) { menu.hidden = true; return; }
-    menu.replaceChildren();
+    close.hidden = match[0].startsWith('[[');
+    if (matches[selected]?.[3] === 'disabled') selected = matches.findIndex(c => c[3] !== 'disabled');
+    list.replaceChildren();
     matches.forEach((command, i) => {
       const button = document.createElement('button');
       button.type = 'button';
+      button.disabled = command[3] === 'disabled';
       button.setAttribute('role', 'option');
       button.setAttribute('aria-selected', selected === i);
       const icon = document.createElement('b');
@@ -178,14 +195,14 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       }
       button.onmousedown = e => e.preventDefault();
       button.onclick = () => applyCommand(view, command);
-      menu.append(button);
+      list.append(button);
     });
     const rect = view.coordsAtPos(view.state.selection.from);
     const left = match[0].startsWith('/') ? view.dom.getBoundingClientRect().left : rect.left;
     menu.style.left = Math.max(6, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
-    menu.children[selected]?.scrollIntoView({ block: 'nearest' });
+    list.children[selected]?.scrollIntoView({ block: 'nearest' });
   }
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
@@ -223,10 +240,16 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     },
     handleKeyDown(view, event) {
       if (menu.hidden || event.isComposing) return false;
-      if (event.key === 'Escape') { dismissed = menu.hidden = true; return true; }
-      if (event.key === 'Enter' || event.key === 'Tab') { applyCommand(view, matches[selected]); return true; }
+      if (event.key === 'Escape') { dismiss(); return true; }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        if (selected >= 0) applyCommand(view, matches[selected]);
+        return true;
+      }
       if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return false;
-      selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      if (selected < 0) return true;
+      do {
+        selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      } while (matches[selected][3] === 'disabled');
       showMenu();
       return true;
     },

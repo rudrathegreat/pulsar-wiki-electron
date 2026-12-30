@@ -148,4 +148,6 @@ The [grey placeholder](../public/style.css) shows the size and weight of the tex
 
 Type `/` to see the muted [Type to Search prompt](../public/style.css) on a solid background. The [command menu](../editor/wiki-editor.js) stays aligned with the editor’s left edge as you type.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the search prompt and links to the stylesheet that sets its horizontal and vertical padding.
+Use [/callout](../editor/wiki-editor.js) to put text in a box. The /ai command is disabled. Press Esc or select **Close menu** at the bottom of the list to dismiss the menu.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the new slash menu options and keyboard shortcut.
