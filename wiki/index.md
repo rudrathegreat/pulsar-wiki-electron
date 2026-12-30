@@ -144,4 +144,6 @@ The [PulsarWiki v0.2.2 Windows x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0
 
 The [slash menu](../editor/wiki-editor.js) shows shortcuts on the right. Type `/h1` and press Enter to insert a level-one heading.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update explains how to use the editor’s slash shortcuts.
+The [grey placeholder](../public/style.css) shows the size and weight of the text you’ll type in the selected block.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update explains how placeholders preview block formatting.

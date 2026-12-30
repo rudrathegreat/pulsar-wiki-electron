@@ -529,4 +529,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Matched the [menu background](../public/style.css) to the sidebar, removed option borders and added muted, right-aligned [slash shortcuts](../editor/wiki-editor.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the slash menu styling and shortcut changes.
+| 2026-12-30 | Wiki editor | Widened the [slash menu](../public/style.css), added space between options and made grey placeholders inherit the block’s typography. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the menu spacing and placeholder changes.
