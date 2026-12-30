@@ -7,6 +7,7 @@ import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
 import { readPage, schema, inlineSyntax, selectAppendParagraph } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
+import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 
 const n = schema.nodes;
 // The first search alias is also the displayed slash shortcut.
@@ -23,7 +24,7 @@ const commands = [
   ['✦', 'AI', 'ai', 'disabled'],
   ['—', 'Divider', 'hr rule', 'horizontal_rule'],
   ['<>', 'Code block', 'code fence', 'code_block'],
-  ['▦', 'Table', 'table grid', 'source_block', '| Column 1 | Column 2 |\n| --- | --- |\n|   |   |'],
+  ['▦', 'Table', 'table grid', 'table'],
   ['∑', 'Equation', 'math latex', 'source_block', '$$\n\n$$'],
   ['[[', 'Wiki link', 'wiki page reference', 'wiki'],
 ];
@@ -32,7 +33,7 @@ function slash(state) {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return null;
   const before = $from.parent.textBetween(0, $from.parentOffset, '\n', '\uFFFC');
-  return /\[\[([^\[\]\n|]*)$/.exec(before) || /^\/([\w -]*)$/.exec(before);
+  return /\[\[([^\[\]\n|]*)$/.exec(before) || (isCell($from.parent) ? null : /^\/([\w -]*)$/.exec(before));
 }
 
 function applyCommand(view, [, , , type, param]) {
@@ -41,7 +42,7 @@ function applyCommand(view, [, , , type, param]) {
   const start = $from.before();
   const tail = $from.parent.content.cut($from.parentOffset);
   const paragraph = n.paragraph.create(null, tail);
-  let block, pos = start + 1, length = 0;
+  let block, pos = start + 1;
   if (type === 'wiki' || type === 'page') {
     const from = $from.pos - (slash(state)?.[0].length ?? 0);
     const tr = type === 'wiki' ? state.tr.insertText('[[', from, $from.pos)
@@ -58,20 +59,20 @@ function applyCommand(view, [, , , type, param]) {
   } else if (type === 'horizontal_rule') {
     block = [n.horizontal_rule.create(), paragraph];
     pos++;
+  } else if (type === 'table') {
+    block = [createTable(param), paragraph];
+    pos += 2;
   } else if (type === 'source_block' || type === 'code_block') {
     const code = n[type].create(null, param ? schema.text(param) : null);
     block = [code, paragraph];
-    if (param) {
-      pos += param.startsWith('|') ? 2 : 3;
-      length = param.startsWith('|') ? 8 : 0;
-    }
+    if (param) pos += 3;
   } else {
     const checked = type === 'task' ? false : null;
     block = n[type === 'task' ? 'bullet_list' : type].create({ tight: true }, n.list_item.create({ checked }, paragraph));
     pos += 2;
   }
   const tr = state.tr.replaceWith(start, $from.after(), block);
-  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos, pos + length)).scrollIntoView());
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView());
   view.focus();
 }
 
@@ -137,6 +138,7 @@ function decorations(state) {
     ]);
   }
   const active = $from.parent;
+  if (isCell(active)) return null;
   const attrs = active.type === n.source_block ? { class: 'editing' }
     : active.isTextblock && !active.content.size && !active.type.spec.code
       ? { 'data-hint': active.type === n.heading ? 'Heading ' + active.attrs.level : "Type '/' for commands" } : null;
@@ -157,10 +159,25 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   close.setAttribute('aria-keyshortcuts', 'Escape');
   close.onmousedown = e => e.preventDefault();
   close.onclick = dismiss;
-  menu.append(list, close);
+  const picker = tablePicker(size => applyCommand(view, ['', '', '', 'table', size]));
+  picker.dom.hidden = true;
+  picker.dom.onmousedown = e => e.preventDefault();
+  menu.append(list, picker.dom, close);
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
+  function choose(command) {
+    if (command[3] !== 'table') return applyCommand(view, command);
+    list.hidden = true;
+    picker.dom.hidden = false;
+    picker.reset();
+    showMenu();
+  }
+  function resetPicker() {
+    list.hidden = false;
+    picker.dom.hidden = true;
+  }
   function dismiss() {
+    resetPicker();
     adding = false;
     dismissed = menu.hidden = true;
   }
@@ -169,6 +186,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     if (!match) dismissed = false;
     menu.hidden = !match || dismissed || !view.hasFocus();
     if (menu.hidden) return;
+    if (!picker.dom.hidden) return positionMenu(match);
     const query = match[1].toLowerCase();
     matches = match[0].startsWith('[[')
       ? pages().filter(page => page.name.includes(query.replace(/ /g, '-'))).slice(0, 30)
@@ -194,15 +212,18 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         button.append(shortcut);
       }
       button.onmousedown = e => e.preventDefault();
-      button.onclick = () => applyCommand(view, command);
+      button.onclick = () => choose(command);
       list.append(button);
     });
+    positionMenu(match);
+    list.children[selected]?.scrollIntoView({ block: 'nearest' });
+  }
+  function positionMenu(match) {
     const rect = view.coordsAtPos(view.state.selection.from);
     const left = match[0].startsWith('/') ? view.dom.getBoundingClientRect().left : rect.left;
     menu.style.left = Math.max(6, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
-    list.children[selected]?.scrollIntoView({ block: 'nearest' });
   }
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
@@ -214,13 +235,15 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em),
         'Mod-Shift-s': toggleMark(schema.marks.strike),
         'Mod-Enter': exitCode, Backspace: undoInputRule,
-        Enter: chainCommands((state, dispatch) => {
+        Enter: chainCommands(moveCell(1), (state, dispatch) => {
           const { $from } = state.selection;
           if ($from.depth < 2 || $from.node(-1).type !== n.list_item) return false;
           return splitListItem(n.list_item, $from.node(-1).attrs.checked != null ? { checked: false } : {})(state, dispatch);
         }, liftListItem(n.list_item)),
-        Tab: sinkListItem(n.list_item), 'Shift-Tab': liftListItem(n.list_item),
+        Tab: chainCommands(moveCell(1), sinkListItem(n.list_item)),
+        'Shift-Tab': chainCommands(moveCell(-1), liftListItem(n.list_item)),
         'Shift-Enter': (state, dispatch) => {
+          if (isCell(state.selection.$from.parent)) return moveCell(-1)(state, dispatch);
           if (state.selection.$from.parent.type.spec.code) return false;
           dispatch(state.tr.replaceSelectionWith(n.hard_break.create()).scrollIntoView());
           return true;
@@ -229,6 +252,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       new Plugin({ props: { decorations } }),
     ] }),
     nodeViews: {
+      table: tableView,
       list_item: listItem, source_block: sourceBlock,
       formula(node) {
         const dom = document.createElement('span');
@@ -241,8 +265,9 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     handleKeyDown(view, event) {
       if (menu.hidden || event.isComposing) return false;
       if (event.key === 'Escape') { dismiss(); return true; }
+      if (!picker.dom.hidden) return picker.keydown(event.key);
       if (event.key === 'Enter' || event.key === 'Tab') {
-        if (selected >= 0) applyCommand(view, matches[selected]);
+        if (selected >= 0) choose(matches[selected]);
         return true;
       }
       if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return false;
@@ -254,10 +279,11 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       return true;
     },
     handleDOMEvents: {
-      blur() { adding = false; menu.hidden = true; save(); },
+      blur() { resetPicker(); adding = false; menu.hidden = true; save(); },
       focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },
     },
     dispatchTransaction(tr) {
+      resetPicker();
       adding = false;
       view.updateState(view.state.apply(tr));
       selected = 0;
@@ -268,6 +294,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const row = document.createElement('div');
   row.className = 'wiki-add-row';
   const add = document.createElement('button');
+  add.className = 'wiki-add';
   add.type = 'button';
   add.textContent = '+ Add block';
   add.setAttribute('aria-label', 'Add block at end of page');

@@ -845,16 +845,32 @@ body {
 .wiki-save-status:empty { display: none; }
 .wiki-inline { outline: none; min-height: 7rem; cursor: text; }
 .wiki-add-row { display: flex; justify-content: center; align-items: center; height: 5rem; }
-.wiki-add-row button {
+.wiki-add {
   width: 100%; min-height: 36px; font: 14px var(--font);
   cursor: pointer; opacity: 0;
 }
-.wiki-add-row:hover button, .wiki-add-row button:focus-visible { opacity: 1; }
-.wiki-add-row button:hover:not(:disabled) {
+.wiki-add-row:hover button, .wiki-add:focus-visible,
+.wiki-table:hover .wiki-add, .wiki-table:focus-within .wiki-add { opacity: 1; }
+.wiki-add:hover:not(:disabled) {
   background-color: var(--surface) !important;
   border-color: var(--surface) !important;
 }
-@media (hover: none) { .wiki-add-row button { opacity: 1; } }
+@media (hover: none) { .wiki-add { opacity: 1; } }
+.wiki-table {
+  display: grid; grid-template-columns: minmax(0, 1fr) 36px;
+  gap: 6px; margin: 1em 0;
+}
+.wiki-table > div { overflow-x: auto; }
+.wiki-table .wiki-add:first-of-type { writing-mode: vertical-rl; min-height: 110px; }
+.wiki-table table { height: 100%; counter-reset: column; }
+.wiki-table :is(th, td) {
+  min-width: 8rem; border: 1px solid var(--border); overflow-wrap: anywhere;
+}
+.wiki-table th { counter-increment: column; position: relative; }
+.wiki-table th:has(> br:only-child)::before {
+  content: 'Column ' counter(column); position: absolute; inset-inline: 12px;
+  opacity: .45; pointer-events: none;
+}
 .wiki-inline a[href] { cursor: pointer; }
 .wiki-inline:focus [data-hint]::before, .wiki-inline:not(:focus) > p:last-child:has(> br:only-child)::before {
   content: attr(data-hint); opacity: 0.45; float: left; height: 0; pointer-events: none;
@@ -885,6 +901,16 @@ body {
 }
 .wiki-slash:not([hidden]) { display: flex; flex-direction: column; }
 .wiki-slash [role=listbox] { overflow: auto; overscroll-behavior: contain; }
+.wiki-table-picker { overflow: auto; padding: 6px; font-size: 14px; }
+.wiki-table-picker > div:last-child { display: grid; gap: 4px; margin-top: 8px; }
+.wiki-slash .wiki-table-picker button {
+  padding: 0; margin: 0; height: clamp(14px, 3vh, 24px);
+  border: 1px solid var(--border) !important; border-radius: 3px;
+}
+.wiki-slash .wiki-table-picker button.active {
+  background: color-mix(in srgb, currentColor 18%, transparent) !important;
+  border-color: currentColor !important;
+}
 .wiki-slash:has(> button:not([hidden]))::after {
   content: "";
   order: 1;

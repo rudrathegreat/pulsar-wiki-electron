@@ -545,4 +545,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Extended the [Close menu divider](../public/style.css) across the menu and separated it from the button’s hover effect. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the divider’s width and hover behaviour.
+| 2026-12-30 | Wiki editor | Added a [table size picker and editable cells](../editor/tables.mjs), [muted header placeholders and expansion buttons](../public/style.css), and [Markdown table saving](../editor/markdown.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the new table controls and Markdown support.

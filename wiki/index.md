@@ -150,4 +150,6 @@ Type `/` to see the muted [Type to Search prompt](../public/style.css) on a soli
 
 Use [/callout](../editor/wiki-editor.js) to highlight text with a [shaded background](../public/style.css). The /ai command is disabled. Press Esc or select **Close menu** below the divider to dismiss the menu.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the callout background and the full-width divider above Close menu.
+Type `/table` and select **Table** to [choose the table size](../editor/tables.mjs). The editor adds a header above the rows you select. Type directly in each cell, use Tab or Shift+Tab to move between cells, and choose **Add row** below the table or **Add column** on the right.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes how to insert, fill and expand tables in the wiki editor.

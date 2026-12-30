@@ -5,6 +5,15 @@ import { schema as basic, MarkdownParser, MarkdownSerializer, defaultMarkdownPar
 
 const nodes = basic.spec.nodes;
 const marks = basic.spec.marks;
+function cellSpec(tag) {
+  return {
+    content: 'inline*', isolating: true,
+    attrs: { align: { default: null } },
+    parseDOM: [{ tag, getAttrs: dom => ({ align: dom.getAttribute('align') }) }],
+    toDOM: node => [tag, { align: node.attrs.align }, 0],
+  };
+}
+
 export const schema = new Schema({
   nodes: nodes.update('heading', { ...nodes.get('heading'), content: 'inline*' })
     .update('blockquote', {
@@ -16,6 +25,12 @@ export const schema = new Schema({
     .update('list_item', { ...nodes.get('list_item'), attrs: { checked: { default: null } } })
     .update('image', { ...nodes.get('image'), toDOM: node => ['span', node.attrs.alt || 'Image'] })
     .append({
+      table: { group: 'block', content: 'table_row+', isolating: true,
+        parseDOM: [{ tag: 'table' }], toDOM: () => ['table', ['tbody', 0]] },
+      table_row: { content: 'table_header+ | table_cell+', isolating: true,
+        parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+      table_header: cellSpec('th'),
+      table_cell: cellSpec('td'),
       formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
       source_block: { group: 'block', content: 'text*', marks: '', code: true, defining: true, toDOM: () => ['pre', 0] },
     }),
@@ -55,8 +70,18 @@ md.block.ruler.before('fence', 'display_math', (state, start, end, silent) => {
   return true;
 });
 
+function cellAttrs(token) {
+  return { align: token.attrGet('style')?.split(':')[1] || null };
+}
+
 const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
   ...defaultMarkdownParser.tokens,
+  table: { block: 'table' },
+  thead: { ignore: true },
+  tbody: { ignore: true },
+  tr: { block: 'table_row' },
+  th: { block: 'table_header', getAttrs: cellAttrs },
+  td: { block: 'table_cell', getAttrs: cellAttrs },
   blockquote: { block: 'blockquote', getAttrs(token, tokens, i) {
     const parts = tokens[i + 1]?.type === 'paragraph_open' && tokens[i + 2]?.children;
     if (parts?.[0]?.type !== 'text' || parts[0].content !== '[!NOTE]') return {};
@@ -79,6 +104,25 @@ const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
 
 const serializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
+  table(state, node) {
+    const separators = { left: ':---', center: ':---:', right: '---:' };
+    const line = values => {
+      state.ensureNewLine();
+      state.write('| ' + values.join(' | ') + ' |');
+    };
+    node.forEach((row, _, index) => {
+      const values = [], alignment = [];
+      row.forEach(cell => {
+        const paragraph = schema.nodes.paragraph.create(null, cell.content);
+        const value = serializer.serialize(schema.nodes.doc.create(null, paragraph));
+        values.push(value.replace(/\|/g, '\\|').replace(/\n/g, ' '));
+        alignment.push(separators[cell.attrs.align] || '---');
+      });
+      line(values);
+      if (!index) line(alignment);
+    });
+    state.closeBlock(node);
+  },
   blockquote(state, node) {
     state.wrapBlock('> ', null, node, () => {
       if (node.attrs.callout) {
@@ -141,10 +185,7 @@ export function readPage(source) {
     const group = [token];
     while (i < tokens.length && (tokens[i].level || tokens[i].nesting === -1)) group.push(tokens[i++]);
     const raw = source.slice(offsets[start], offsets[end]).replace(/[\r\n]+$/, '');
-    // Tables can contain escaped pipes and alignment information. Edit their exact source in place.
-    const node = group.some(t => t.type === 'table_open')
-      ? schema.nodes.source_block.create(null, schema.text(raw.replace(/\r\n/g, '\n')))
-      : parser.parse(group).firstChild;
+    const node = parser.parse(group).firstChild;
     add(node, offsets[start], offsets[start] + raw.length);
   }
   const prefix = original.get(blocks[0])?.gap || '';

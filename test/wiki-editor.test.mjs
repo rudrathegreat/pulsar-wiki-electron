@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from 'prosemirror-state';
+import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph } from '../editor/markdown.mjs';
 
 test('adding blocks reuses empty paragraphs and keeps the declaration last', () => {
@@ -50,13 +51,36 @@ test('the empty insertion paragraph stays above the AI declaration', () => {
   assert.equal(write(tr.insertText('Notes', doc.firstChild.nodeSize + 1).doc), '# Title\n\nNotes\n\n' + footer);
 });
 
-test('display equations and tables keep their editable markup', () => {
+test('display equations retain source and untouched tables retain original markup', () => {
   const equation = '$$\na_i = b_1\n- c\n$$';
   const table = '| a | b |\n| :- | -: |\n| 1 | 2 |';
   const { doc, tr, write } = edit(equation + '\n\n' + table);
   assert.equal(doc.firstChild.type, schema.nodes.source_block);
-  assert.equal(doc.child(1).type, schema.nodes.source_block);
+  assert.equal(doc.child(1).type, schema.nodes.table);
   assert.equal(write(tr.insertText('x', 4).doc), equation.replace('a_i', 'xa_i') + '\n\n' + table);
+});
+
+test('tables add a separate header and grow without saving placeholders', () => {
+  const { tr, write } = edit('');
+  tr.insert(0, createTable({ rows: 2, columns: 2 }));
+  const column = extendTable(EditorState.create({ doc: tr.doc }).tr, 0, true);
+  column.insertText('Title');
+  const row = extendTable(EditorState.create({ doc: column.doc }).tr, 0, false);
+  row.insertText('A|B');
+  row.doc.check();
+  const saved = write(row.doc);
+  assert.doesNotMatch(saved, /Column/);
+  const table = edit(saved).doc.firstChild;
+  assert.equal(table.childCount, 4);
+  table.forEach(r => assert.equal(r.childCount, 3));
+  assert.equal(table.firstChild.lastChild.textContent, 'Title');
+  assert.equal(table.lastChild.firstChild.textContent, 'A|B');
+});
+
+test('cell edits preserve alignment, escaped pipes and inline formatting', () => {
+  const source = '| A | B |\n| :---: | ---: |\n| **one** | a\\|b |';
+  const { tr, write } = edit(source);
+  assert.equal(write(tr.insertText('X', 3).doc), source.replace('A', 'XA'));
 });
 test('callouts preserve formatting and remain distinct from ordinary quotes', () => {
   const text = '> [!NOTE]\n> **Important**\n>\n> Second paragraph\n\n> Quote';
