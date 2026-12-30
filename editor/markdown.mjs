@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { TextSelection } from 'prosemirror-state';
 import { Schema } from 'prosemirror-model';
 import { schema as basic, MarkdownParser, MarkdownSerializer, defaultMarkdownParser, defaultMarkdownSerializer } from 'prosemirror-markdown';
 
@@ -75,6 +76,22 @@ const serializer = new MarkdownSerializer({
   },
 }, { ...defaultMarkdownSerializer.marks, strike: { open: '~~', close: '~~', mixable: true } });
 
+function contentEnd(doc) {
+  const last = doc.lastChild;
+  const declaration = last?.type === schema.nodes.paragraph &&
+    schema.marks.strong.isInSet(last.firstChild?.marks ?? []) && /^AI declaration:/i.test(last.textContent);
+  return doc.content.size - (declaration ? last.nodeSize : 0);
+}
+
+export function selectAppendParagraph(tr) {
+  const end = contentEnd(tr.doc);
+  const previous = tr.doc.resolve(end).nodeBefore;
+  if (previous?.type !== schema.nodes.paragraph || previous.content.size) {
+    tr.insert(end, schema.nodes.paragraph.create());
+  }
+  return tr.setSelection(TextSelection.create(tr.doc, contentEnd(tr.doc) - 1));
+}
+
 export function readPage(source) {
   const eol = source.includes('\r\n') ? '\r\n' : '\n';
   const lines = source.split('\n');
@@ -118,8 +135,9 @@ export function readPage(source) {
     if (current.eq(doc)) return source;
     let text = prefix;
     let previous;
+    const end = contentEnd(current);
     current.forEach((block, offset, index) => {
-      if (block === placeholder || (index === current.childCount - 1 && block.type === schema.nodes.paragraph && !block.content.size)) return;
+      if (block === placeholder || (offset + block.nodeSize === end && block.type === schema.nodes.paragraph && !block.content.size)) return;
       const saved = original.get(block);
       const value = saved ? saved.raw : serializer.serialize(schema.nodes.doc.create(null, block)).replace(/\n/g, eol);
       if (index) text += (previous && saved?.gap) || eol + eol;

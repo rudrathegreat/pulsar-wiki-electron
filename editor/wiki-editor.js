@@ -5,7 +5,7 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax } from './markdown.mjs';
+import { readPage, schema, inlineSyntax, selectAppendParagraph } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 
 const n = schema.nodes;
@@ -40,7 +40,7 @@ function applyCommand(view, [, , , type, param]) {
   const paragraph = n.paragraph.create(null, tail);
   let block, pos = start + 1, length = 0;
   if (type === 'wiki' || type === 'page') {
-    const from = $from.pos - slash(state)[0].length;
+    const from = $from.pos - (slash(state)?.[0].length ?? 0);
     const tr = type === 'wiki' ? state.tr.insertText('[[', from, $from.pos)
       : state.tr.replaceWith(from, $from.pos, n.formula.create({ source: '[[' + param + ']]' }));
     view.dispatch(tr.scrollIntoView());
@@ -139,9 +139,9 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-label', 'Insert block');
   root.append(menu);
-  let matches = [], selected = 0, dismissed = false;
+  let matches = [], selected = 0, dismissed = false, adding = false;
   function showMenu() {
-    const match = slash(view.state);
+    const match = adding ? ['', ''] : slash(view.state);
     if (!match) dismissed = false;
     menu.hidden = !match || dismissed || !view.hasFocus();
     if (menu.hidden) return;
@@ -214,16 +214,33 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       return true;
     },
     handleDOMEvents: {
-      blur() { menu.hidden = true; save(); },
+      blur() { adding = false; menu.hidden = true; save(); },
       focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },
     },
     dispatchTransaction(tr) {
+      adding = false;
       view.updateState(view.state.apply(tr));
       selected = 0;
       showMenu();
       if (tr.docChanged) change(write(view.state.doc), !menu.hidden);
     },
   });
+  const row = document.createElement('div');
+  row.className = 'wiki-add-row';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+';
+  add.setAttribute('aria-label', 'Add block at end of page');
+  add.setAttribute('aria-haspopup', 'listbox');
+  add.onclick = () => {
+    view.dispatch(selectAppendParagraph(view.state.tr).scrollIntoView());
+    view.focus();
+    adding = true;
+    dismissed = false;
+    showMenu();
+  };
+  row.append(add);
+  root.append(row);
   const panel = root.closest('#panel-wiki');
   const position = () => { if (!menu.hidden) showMenu(); };
   panel.addEventListener('scroll', position);
@@ -238,6 +255,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       window.removeEventListener('resize', position);
       view.destroy();
       menu.remove();
+      row.remove();
     },
   };
 };

@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from 'prosemirror-state';
-import { readPage, schema } from '../editor/markdown.mjs';
+import { readPage, schema, selectAppendParagraph } from '../editor/markdown.mjs';
+
+test('adding blocks reuses empty paragraphs and keeps the declaration last', () => {
+  for (const footer of ['', '\n\n**AI declaration**: Original. Details.']) {
+    const { tr, write } = edit('# Title' + footer);
+    selectAppendParagraph(tr);
+    assert.equal(tr.docChanged, false);
+    tr.insertText('One');
+    selectAppendParagraph(tr);
+    assert.equal(write(tr.doc), '# Title\n\nOne' + footer);
+    selectAppendParagraph(tr).insertText('Two');
+    assert.equal(write(tr.doc), '# Title\n\nOne\n\nTwo' + footer);
+  }
+});
 
 function edit(source) {
   const { doc, write } = readPage(source);

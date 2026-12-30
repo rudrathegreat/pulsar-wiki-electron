@@ -485,8 +485,8 @@ function mountWikiEditor(page, content, status) {
   async function flush() {
     clearTimeout(timer);
     if (pending) return pending;
-    if (draft === base) { status.textContent = ''; return true; }
-    status.textContent = 'Saving…';
+    status.textContent = '';
+    if (draft === base) return true;
     pending = (async () => {
       try {
         while (draft !== base) {
@@ -494,7 +494,6 @@ function mountWikiEditor(page, content, status) {
           await api.saveWikiPage(page, snapshot, base);
           base = snapshot;
         }
-        status.textContent = 'Saved';
         return true;
       } catch (error) {
         status.textContent = 'Unsaved · ' + error.message + ' Click to retry.';
@@ -509,7 +508,7 @@ function mountWikiEditor(page, content, status) {
     change(value, choosing) {
       draft = value;
       clearTimeout(timer);
-      status.textContent = dirty() ? 'Editing…' : '';
+      status.textContent = '';
       if (!choosing) timer = setTimeout(flush, 650);
     },
     save: flush,

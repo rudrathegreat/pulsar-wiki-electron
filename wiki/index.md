@@ -138,8 +138,8 @@ All 41 wiki pages were updated to use the two-sentence declaration format. [[log
 
 The bibliography uses the same [hover highlight](../public/style.css) as wiki pages.
 
-To edit a page, click in the text. Start a paragraph with `/` to [insert a block or wiki link](../editor/wiki-editor.js). Changes [save automatically](../public/app.js). Choose **Markdown** to edit the full source.
+To edit a page, click in the text. Start a paragraph with `/` to [insert a block or wiki link](../editor/wiki-editor.js). To append a block, hover near the bottom of an editable page and click **+**. Changes [save automatically](../public/app.js). If saving fails, click the error message to retry. Choose **Markdown** to edit the full source.
 
-The [PulsarWiki v0.2.2 Windows x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe) includes inline editing and slash commands.
+The [PulsarWiki v0.2.2 Windows x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe) rebuilt on 30 December 2026 includes the **+** button and updated slash menu.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update links the verified Windows installer and describes the inline editor.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update documents the new block button, save retries and rebuilt Windows installer.

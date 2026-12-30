@@ -521,4 +521,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-29 | Windows build | Built the unsigned [v0.2.2 x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe) with the inline editor and verified its SHA-512 checksum against the [build metadata](../dist/v0.2.2/latest.yml). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-29. The update records the Windows build and checks against the packaged files and release metadata.
+| 2026-12-30 | Wiki editor | Added a [button to append blocks](../editor/wiki-editor.js), removed the [slash menu shadow](../public/style.css) and hid [routine save messages](../public/app.js). |
+
+| 2026-12-30 | Windows build | Rebuilt the unsigned [v0.2.2 x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe), checked its size and SHA-512 checksum against the [release metadata](../dist/v0.2.2/latest.yml) and compared the packaged editor files with the local build. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the editor changes and verification of the rebuilt Windows installer.
