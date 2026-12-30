@@ -885,12 +885,15 @@ body {
 }
 .wiki-slash:not([hidden]) { display: flex; flex-direction: column; }
 .wiki-slash [role=listbox] { overflow: auto; overscroll-behavior: contain; }
-.wiki-slash > button:not([hidden]) {
+.wiki-slash:has(> button:not([hidden]))::after {
+  content: "";
+  order: 1;
   flex: none;
-  margin-top: 5px;
-  border-top: 1px solid var(--border) !important;
-  border-radius: 0 0 5px 5px;
+  margin: 5px -5px;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
 }
+.wiki-slash > button { order: 2; flex: none; }
 .wiki-slash button[hidden] { display: none; }
 .wiki-slash button:disabled { opacity: .45; cursor: not-allowed; }
 .wiki-slash button {

@@ -543,4 +543,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Removed the callout border and added a top border to Close menu in the [editor styles](../public/style.css). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the changes to the callout and Close menu borders.
+| 2026-12-30 | Wiki editor | Extended the [Close menu divider](../public/style.css) across the menu and separated it from the button’s hover effect. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the divider’s width and hover behaviour.

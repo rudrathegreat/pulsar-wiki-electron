@@ -150,4 +150,4 @@ Type `/` to see the muted [Type to Search prompt](../public/style.css) on a soli
 
 Use [/callout](../editor/wiki-editor.js) to highlight text with a [shaded background](../public/style.css). The /ai command is disabled. Press Esc or select **Close menu** below the divider to dismiss the menu.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the callout background and the divider above Close menu.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the callout background and the full-width divider above Close menu.
