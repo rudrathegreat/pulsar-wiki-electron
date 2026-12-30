@@ -9,20 +9,21 @@ import { readPage, schema, inlineSyntax, selectAppendParagraph } from './markdow
 import 'prosemirror-view/style/prosemirror.css';
 
 const n = schema.nodes;
+// The first search alias is also the displayed slash shortcut.
 const commands = [
-  ['T', 'Text', 'paragraph', 'paragraph'],
+  ['T', 'Text', 'text paragraph', 'paragraph'],
   ['H1', 'Heading 1', 'h1 title', 'heading', 1],
   ['H2', 'Heading 2', 'h2 subtitle', 'heading', 2],
   ['H3', 'Heading 3', 'h3', 'heading', 3],
-  ['•', 'Bulleted list', 'ul bullets unordered', 'bullet_list'],
+  ['•', 'Bulleted list', 'bullet ul bullets unordered', 'bullet_list'],
   ['1.', 'Numbered list', 'ol ordered', 'ordered_list'],
   ['☐', 'To-do list', 'todo task checkbox checklist', 'task'],
-  ['❝', 'Quote', 'blockquote', 'blockquote'],
-  ['—', 'Divider', 'rule hr', 'horizontal_rule'],
-  ['<>', 'Code block', 'fence', 'code_block'],
-  ['▦', 'Table', 'grid', 'source_block', '| Column 1 | Column 2 |\n| --- | --- |\n|   |   |'],
+  ['❝', 'Quote', 'quote blockquote', 'blockquote'],
+  ['—', 'Divider', 'hr rule', 'horizontal_rule'],
+  ['<>', 'Code block', 'code fence', 'code_block'],
+  ['▦', 'Table', 'table grid', 'source_block', '| Column 1 | Column 2 |\n| --- | --- |\n|   |   |'],
   ['∑', 'Equation', 'math latex', 'source_block', '$$\n\n$$'],
-  ['[[', 'Wiki link', 'page reference', 'wiki'],
+  ['[[', 'Wiki link', 'wiki page reference', 'wiki'],
 ];
 
 function slash(state) {
@@ -160,6 +161,12 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       const icon = document.createElement('b');
       icon.textContent = command[0];
       button.append(icon, command[1]);
+      const aliases = command[2];
+      if (aliases) {
+        const shortcut = document.createElement('kbd');
+        shortcut.textContent = '/' + aliases.split(' ')[0];
+        button.append(shortcut);
+      }
       button.onmousedown = e => e.preventDefault();
       button.onclick = () => applyCommand(view, command);
       menu.append(button);

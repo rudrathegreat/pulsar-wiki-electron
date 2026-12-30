@@ -191,6 +191,7 @@ body.workspace-loading #workspace-loading { position: fixed; inset: 0; z-index: 
   --radius: 8px;
   --radius-sm: 5px;
   --sidebar-w: 260px;
+  --sidebar-bg: var(--surface);
   --iconbar-w: 48px;
   --font: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', monospace;
@@ -199,6 +200,7 @@ body.workspace-loading #workspace-loading { position: fixed; inset: 0; z-index: 
 
 [data-theme="light"] {
   color-scheme: light;
+  --sidebar-bg: var(--bg);
   --bg: #fff;
   --surface: #eee;
   --surface-2: #fff;
@@ -225,7 +227,7 @@ body.workspace-loading #workspace-loading { position: fixed; inset: 0; z-index: 
 
 [data-theme="light"] #iconbar,
 [data-theme="light"] #sidebar {
-  background: var(--bg);
+  background: var(--sidebar-bg);
   border-right-color: var(--border-sub);
   color: #111;
 }
@@ -396,7 +398,7 @@ body {
 /* Sidebar */
 #sidebar {
   width: var(--sidebar-w);
-  background: var(--surface);
+  background: var(--sidebar-bg);
   border-right: 1px solid var(--border-sub);
   display: flex;
   flex-direction: column;
@@ -867,16 +869,20 @@ body {
 .wiki-slash {
   position: fixed; z-index: 150; padding: 5px; width: min(252px, 95vw); max-height: min(325px, 44vh);
   overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border);
-  border-radius: 9px; background: var(--surface);
+  border-radius: 9px; background: var(--sidebar-bg);
 }
 .wiki-slash button {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
-  border: 0; border-radius: 5px; background: none; color: var(--text-1); font: inherit; cursor: pointer;
+  border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.wiki-slash button:hover, .wiki-slash [aria-selected=true] { background: var(--surface-2); }
+.wiki-slash button:hover, .wiki-slash [aria-selected=true] {
+  background: color-mix(in srgb, currentColor 8%, transparent) !important;
+}
 .wiki-slash b {
   display: grid; place-items: center; width: 30px; height: 30px; font-size: 14px;
-  background: var(--bg); border-radius: 5px; border: 1px solid var(--border);
+}
+.wiki-slash kbd {
+  margin-left: auto; font: 12px var(--mono); opacity: 0.55;
 }
 
 /* Editing uses the panel's available width and height, with scrolling in the source. */

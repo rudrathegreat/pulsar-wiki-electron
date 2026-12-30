@@ -142,4 +142,6 @@ To edit a page, click in the text. Start a paragraph with `/` to [insert a block
 
 The [PulsarWiki v0.2.2 Windows x64 installer](../dist/v0.2.2/PulsarWiki-Setup-v0.2.2-x64.exe) rebuilt on 30 December 2026 includes the **+** button and updated slash menu.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update documents the new block button, save retries and rebuilt Windows installer.
+The [slash menu](../editor/wiki-editor.js) shows shortcuts on the right. Type `/h1` and press Enter to insert a level-one heading.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update explains how to use the editor’s slash shortcuts.

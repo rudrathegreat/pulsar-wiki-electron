@@ -527,4 +527,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Labelled the [append button](../editor/wiki-editor.js) **+ Add block** and [made it span the page](../public/style.css) with matching hover colours in both themes. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the installer verification and changes to the Add block button.
+| 2026-12-30 | Wiki editor | Matched the [menu background](../public/style.css) to the sidebar, removed option borders and added muted, right-aligned [slash shortcuts](../editor/wiki-editor.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the slash menu styling and shortcut changes.
