@@ -923,6 +923,12 @@ body {
 }
 .wiki-slash:not([hidden]) { display: flex; flex-direction: column; }
 .wiki-slash [role=listbox] { overflow: auto; overscroll-behavior: contain; }
+.wiki-slash form:not([hidden]) { display: flex; gap: 5px; }
+.wiki-slash form input {
+  flex: 1; min-width: 0; padding: 6px; font: 13px var(--mono);
+  color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+}
+.wiki-slash form button { width: auto; }
 .wiki-table-picker { overflow: auto; padding: 6px; font-size: 14px; }
 .wiki-table-picker > div:last-child { display: grid; gap: 4px; margin-top: 8px; }
 .wiki-slash .wiki-table-picker button {

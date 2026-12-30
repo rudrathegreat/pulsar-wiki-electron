@@ -156,4 +156,6 @@ In dark mode, table headers are transparent. The [rounded highlight](../public/s
 
 [Tables](../public/style.css) span the full text width. The **+ Column** button sits in the right margin.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update describes the table width and column button placement.
+Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for **Code block** (`/code`) or **Math block** (`/math`). Within a sentence, type `/icode` for **Inline code** or `/imath` for **Inline math** after a space. Press Enter, type the code or LaTeX without delimiters, then press Enter to insert it.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update documents the inline and block commands for code and math.

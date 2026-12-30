@@ -559,4 +559,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-30 | Wiki editor | Extended [tables](../public/style.css) to the full text width and added 12 pixels of space between the table and each button. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the table width and button spacing changes.
+| 2026-12-30 | Wiki editor | Split [code and math commands](../editor/wiki-editor.js) into block and inline options and added [Markdown round-trip tests](../test/wiki-editor.test.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-30. The update records the editor commands and their tests.

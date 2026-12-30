@@ -1,8 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { createTable, extendTable } from '../editor/tables.mjs';
-import { readPage, schema, selectAppendParagraph } from '../editor/markdown.mjs';
+import { readPage, schema, selectAppendParagraph, insertInline } from '../editor/markdown.mjs';
+
+test('inline commands replace only the query and leave the cursor in ordinary text', () => {
+  for (const [type, query, value, expected] of [
+    ['inline_code', '/icode', 'a_b()', '`a_b()`'],
+    ['inline_math', '/imath', 'x_i', '$x_i$'],
+  ]) {
+    const { tr, write } = edit('See ' + query + ' here');
+    tr.setSelection(TextSelection.create(tr.doc, 5 + query.length));
+    insertInline(tr, query.length, type, value).insertText('!');
+    tr.doc.check();
+    const result = write(tr.doc);
+    assert.equal(result, 'See ' + expected + '! here');
+    assert.ok(readPage(result).doc.eq(tr.doc));
+    const empty = edit('');
+    assert.equal(empty.write(insertInline(empty.tr, 0, type, value).doc), expected);
+  }
+});
 
 test('adding blocks reuses empty paragraphs and keeps the declaration last', () => {
   for (const footer of ['', '\n\n**AI declaration**: Original. Details.']) {

@@ -5,7 +5,7 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax, selectAppendParagraph } from './markdown.mjs';
+import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInline } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 
@@ -24,8 +24,10 @@ const commands = [
   ['✦', 'AI', 'ai', 'disabled'],
   ['—', 'Divider', 'hr rule', 'horizontal_rule'],
   ['<>', 'Code block', 'code fence', 'code_block'],
+  ['`', 'Inline code', 'icode inlinecode', 'inline_code'],
+  ['∑', 'Math block', 'math latex equation', 'source_block', '$$\n\n$$'],
+  ['𝑥', 'Inline math', 'imath inlinemath latex equation', 'inline_math'],
   ['▦', 'Table', 'table grid', 'table'],
-  ['∑', 'Equation', 'math latex', 'source_block', '$$\n\n$$'],
   ['[[', 'Wiki link', 'wiki page reference', 'wiki'],
 ];
 
@@ -33,8 +35,10 @@ function slash(state) {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return null;
   const before = $from.parent.textBetween(0, $from.parentOffset, '\n', '\uFFFC');
-  return /\[\[([^\[\]\n|]*)$/.exec(before) || (isCell($from.parent) ? null : /^\/([\w -]*)$/.exec(before));
+  return /\[\[([^\[\]\n|]*)$/.exec(before) || /(?<!\S)\/([\w -]*)$/.exec(before);
 }
+
+const isInline = type => type === 'inline_code' || type === 'inline_math';
 
 function applyCommand(view, [, , , type, param]) {
   const { state } = view;
@@ -131,7 +135,7 @@ function decorations(state) {
   const match = slash(state);
   if (match?.[0].startsWith('/')) {
     return DecorationSet.create(state.doc, [
-      Decoration.inline($from.start(), $from.pos, {
+      Decoration.inline($from.pos - match[0].length, $from.pos, {
         class: 'wiki-slash-query',
         ...(!match[1] && { 'data-placeholder': 'Type to Search' }),
       }),
@@ -151,20 +155,61 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   menu.hidden = true;
   const list = document.createElement('div');
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Insert block');
+  list.setAttribute('aria-label', 'Insert content');
   const close = document.createElement('button');
   close.type = 'button';
   close.innerHTML = '<b aria-hidden="true">×</b>Close menu<kbd>Esc</kbd>';
   close.setAttribute('aria-keyshortcuts', 'Escape');
   close.onmousedown = e => e.preventDefault();
-  close.onclick = dismiss;
+  close.onclick = () => dismiss();
   const picker = tablePicker(size => applyCommand(view, ['', '', '', 'table', size]));
   picker.dom.hidden = true;
   picker.dom.onmousedown = e => e.preventDefault();
-  menu.append(list, picker.dom, close);
+  const form = document.createElement('form');
+  form.hidden = true;
+  const input = document.createElement('input');
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  const submit = document.createElement('button');
+  submit.textContent = 'Insert';
+  submit.onmousedown = e => e.preventDefault();
+  form.append(input, submit);
+  form.onsubmit = e => {
+    e.preventDefault();
+    if (!input.value.trim()) return;
+    const length = slash(view.state)?.[0].length ?? 0;
+    const tr = insertInline(view.state.tr, length, input.name, input.value);
+    resetPicker();
+    view.focus();
+    view.dispatch(tr.scrollIntoView());
+  };
+  form.onkeydown = e => {
+    if (e.key === 'Escape' && !e.isComposing) {
+      e.preventDefault();
+      dismiss();
+    }
+  };
+  form.onfocusout = e => {
+    if (!form.contains(e.relatedTarget) && !form.hidden) {
+      dismiss(false);
+      save();
+    }
+  };
+  menu.append(list, picker.dom, form, close);
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
   function choose(command) {
+    if (isInline(command[3])) {
+      list.hidden = true;
+      form.hidden = false;
+      input.name = command[3];
+      input.placeholder = command[3] === 'inline_math' ? 'LaTeX without $ delimiters' : 'Inline code';
+      input.setAttribute('aria-label', command[1]);
+      input.value = '';
+      input.focus();
+      showMenu();
+      return;
+    }
     if (command[3] !== 'table') return applyCommand(view, command);
     list.hidden = true;
     picker.dom.hidden = false;
@@ -174,23 +219,29 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   function resetPicker() {
     list.hidden = false;
     picker.dom.hidden = true;
+    form.hidden = true;
   }
-  function dismiss() {
+  function dismiss(refocus = true) {
+    const editing = !form.hidden;
     resetPicker();
     adding = false;
     dismissed = menu.hidden = true;
+    if (editing && refocus) view.focus();
   }
   function showMenu() {
     const match = adding ? ['', ''] : slash(view.state);
     if (!match) dismissed = false;
-    menu.hidden = !match || dismissed || !view.hasFocus();
+    menu.hidden = !match || dismissed || (!view.hasFocus() && form.hidden);
     if (menu.hidden) return;
-    if (!picker.dom.hidden) return positionMenu(match);
+    if (!picker.dom.hidden || !form.hidden) return positionMenu(match);
     const query = match[1].toLowerCase();
+    const { $from } = view.state.selection;
+    const inlineOnly = !adding && (match.index > 0 || isCell($from.parent));
     matches = match[0].startsWith('[[')
       ? pages().filter(page => page.name.includes(query.replace(/ /g, '-'))).slice(0, 30)
         .map(page => ['[[', page.name, '', 'page', page.name])
-      : commands.filter(([, title, aliases]) => (title + ' ' + aliases).toLowerCase().includes(query));
+      : commands.filter(([, title, aliases, type]) => (!inlineOnly || isInline(type)) &&
+        (title + ' ' + aliases).toLowerCase().includes(query));
     if (!matches.length) { menu.hidden = true; return; }
     close.hidden = match[0].startsWith('[[');
     if (matches[selected]?.[3] === 'disabled') selected = matches.findIndex(c => c[3] !== 'disabled');
@@ -219,7 +270,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   }
   function positionMenu(match) {
     const rect = view.coordsAtPos(view.state.selection.from);
-    const left = match[0].startsWith('/') ? view.dom.getBoundingClientRect().left : rect.left;
+    const left = match[0].startsWith('/') && !match.index ? view.dom.getBoundingClientRect().left : rect.left;
     menu.style.left = Math.max(6, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
@@ -278,7 +329,10 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       return true;
     },
     handleDOMEvents: {
-      blur() { resetPicker(); adding = false; menu.hidden = true; save(); },
+      blur() {
+        if (!form.hidden) return;
+        resetPicker(); adding = false; menu.hidden = true; save();
+      },
       focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },
     },
     dispatchTransaction(tr) {

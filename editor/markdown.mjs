@@ -149,6 +149,17 @@ function contentEnd(doc) {
   return doc.content.size - (declaration ? last.nodeSize : 0);
 }
 
+export function insertInline(tr, queryLength, type, value) {
+  const end = tr.selection.from;
+  const start = end - queryLength;
+  const node = type === 'inline_code'
+    ? schema.text(value, [schema.marks.code.create()])
+    : schema.nodes.formula.create({ source: '$' + value.trim() + '$' });
+  tr.replaceWith(start, end, node);
+  return tr.setSelection(TextSelection.create(tr.doc, start + node.nodeSize))
+    .removeStoredMark(schema.marks.code);
+}
+
 export function selectAppendParagraph(tr) {
   const end = contentEnd(tr.doc);
   const previous = tr.doc.resolve(end).nodeBefore;
