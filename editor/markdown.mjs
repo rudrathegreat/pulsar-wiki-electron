@@ -363,10 +363,10 @@ export function readPage(source) {
   }
   const prefix = original.get(blocks[0])?.gap || '';
   const suffix = source.slice(previousEnd);
-  const declaration = /^\*\*AI declaration\*\*:/i.test(original.get(blocks.at(-1))?.raw || '');
+  // A declaration already provides a final text block. Add space above it on demand.
   const placeholder = schema.nodes.paragraph.create();
-  blocks.splice(blocks.length - Number(declaration), 0, placeholder);
-  const doc = schema.nodes.doc.create(null, blocks);
+  let doc = schema.nodes.doc.create(null, blocks);
+  if (contentEnd(doc) === doc.content.size) doc = schema.nodes.doc.create(null, [...blocks, placeholder]);
   function write(current) {
     if (current.eq(doc)) return source;
     let text = prefix;

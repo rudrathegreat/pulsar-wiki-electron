@@ -211,6 +211,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     resetPicker();
     adding = false;
     dismissed = menu.hidden = true;
+    save();
   }
   function showMenu() {
     const match = adding ? ['', ''] : slash(view.state);
@@ -362,10 +363,12 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     dispatchTransaction(tr) {
       resetPicker();
       adding = false;
+      // Moving the selection can also commit an inline draft via appendTransaction.
+      const previousDoc = view.state.doc;
       view.updateState(view.state.apply(tr));
       selected = 0;
       showMenu();
-      if (tr.docChanged) change(write(view.state.doc), !menu.hidden);
+      if (view.state.doc !== previousDoc) change(write(view.state.doc), !menu.hidden);
     },
   });
   const row = document.createElement('div');
@@ -391,7 +394,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   window.addEventListener('resize', position);
   return {
     focusEnd() {
-      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)).scrollIntoView());
+      view.dispatch(selectAppendParagraph(view.state.tr).scrollIntoView());
       view.focus();
     },
     destroy() {

@@ -393,6 +393,7 @@ function showPanel(name, { historyMode = 'push' } = {}) {
   // Documents and individual notebooks manage their more specific URLs themselves.
   if (name !== 'document') updateAppHistory(panelUrl(name), historyMode);
   if (name !== state.panel) {
+    if (state.panel === 'wiki' && state.inline?.dirty()) void state.inline.flush();
     window.ActiveReading?.closeHelper();
     if (state.panel === 'settings') {
       for (const id of ['ads-token', 'gemini-key', 'claude-key']) $(id).value = '';
@@ -482,14 +483,28 @@ function updateWikiHistory(page, mode) {
   updateAppHistory(wikiPath(page), mode);
 }
 
-function mountWikiEditor(page, content, status) {
-  let base = content, draft = content, timer, pending;
+function wikiAutosave(page, content, status) {
+  let base = content, draft = content, timer, deadline, pending;
   const dirty = () => draft !== base || Boolean(pending);
-  async function flush() {
+  function clearTimers() {
     clearTimeout(timer);
+    clearTimeout(deadline);
+    deadline = undefined;
+  }
+  function change(value, choosing = false) {
+    draft = value;
+    clearTimeout(timer);
+    if (pending) return; // The writer picks up the newest draft after each response.
+    status.textContent = dirty() ? 'Unsaved' : '';
+    if (!dirty() || choosing) return clearTimers();
+    timer = setTimeout(flush, 150);
+    deadline ??= setTimeout(flush, 1000);
+  }
+  async function flush() {
+    clearTimers();
     if (pending) return pending;
-    status.textContent = '';
     if (draft === base) return true;
+    status.textContent = 'Saving…';
     pending = (async () => {
       try {
         while (draft !== base) {
@@ -497,6 +512,7 @@ function mountWikiEditor(page, content, status) {
           await api.saveWikiPage(page, snapshot, base);
           base = snapshot;
         }
+        status.textContent = 'Saved';
         return true;
       } catch (error) {
         status.textContent = 'Unsaved · ' + error.message + ' Click to retry.';
@@ -506,17 +522,17 @@ function mountWikiEditor(page, content, status) {
     return pending;
   }
   status.onclick = flush;
+  return { change, dirty, flush, content: () => draft };
+}
+
+function mountWikiEditor(page, content, status) {
+  const autosave = wikiAutosave(page, content, status);
   const editor = window.WikiEditor(dom.wikiBody, content, {
     pages: () => state.wikiPages,
-    change(value, choosing) {
-      draft = value;
-      clearTimeout(timer);
-      status.textContent = '';
-      if (!choosing) timer = setTimeout(flush, 650);
-    },
-    save: flush,
+    change: autosave.change,
+    save: autosave.flush,
   });
-  return { ...editor, dirty, flush, content: () => draft };
+  return { ...editor, ...autosave };
 }
 
 window.flushWiki = async () => {
@@ -562,7 +578,7 @@ async function openPage(name, { historyMode = 'push', matchRange, focusEnd = fal
     editAction.type = 'button'; editAction.className = 'btn wiki-edit-action'; editAction.textContent = 'Markdown';
     editAction.addEventListener('click', async () => {
       if (state.inline && !await state.inline.flush()) return;
-      if (editAction.isConnected) editWikiPage(page, state.inline?.content() ?? data.content, editAction, notebookAction);
+      if (editAction.isConnected) editWikiPage(page, state.inline?.content() ?? data.content, editAction, notebookAction, status);
     });
     const notebookAction = document.createElement('button');
     notebookAction.type = 'button'; notebookAction.className = 'btn wiki-notebook-action'; notebookAction.textContent = 'Add page reference to notebook';
@@ -649,9 +665,9 @@ function revealWikiFindMatch(body, page, content, { start, end }) {
   mark.scrollIntoView({ block: 'center' });
 }
 
-function editWikiPage(page, content, editAction, notebookAction) {
-  const renderedPage = document.createDocumentFragment();
-  renderedPage.append(...dom.wikiBody.childNodes);
+function editWikiPage(page, content, editAction, notebookAction, status) {
+  state.inline?.destroy();
+  dom.wikiBody.replaceChildren();
   const form = document.createElement('form');
   form.className = 'wiki-editor';
   form.innerHTML = `<label for="wiki-page-editor">Edit page Markdown</label>
@@ -659,8 +675,7 @@ function editWikiPage(page, content, editAction, notebookAction) {
       <div class="wiki-editor-gutter" aria-hidden="true"><div class="wiki-editor-line-numbers"></div></div>
       <textarea id="wiki-page-editor" wrap="soft" spellcheck="false"></textarea>
     </div>
-    <div class="wiki-editor-preview md-body" aria-label="Page preview" hidden></div>
-    <p role="status" aria-live="polite"></p>`;
+    <div class="wiki-editor-preview md-body" aria-label="Page preview" hidden></div>`;
   const actions = document.createElement('div');
   actions.className = 'wiki-editor-actions';
   actions.innerHTML = '<button class="btn" type="button" data-save>Save</button><button class="btn" type="button" data-preview aria-pressed="false">Preview</button><button class="btn" type="button" data-cancel>Close</button>';
@@ -674,8 +689,14 @@ function editWikiPage(page, content, editAction, notebookAction) {
   const cancel = actions.querySelector('[data-cancel]');
   const previewButton = actions.querySelector('[data-preview]');
   const preview = form.querySelector('.wiki-editor-preview');
-  const status = form.querySelector('[role="status"]');
   editor.value = content;
+  const autosave = wikiAutosave(page, content, status);
+  state.inline = { ...autosave, destroy: gutter.destroy };
+  const crlf = content.includes('\r\n');
+  editor.addEventListener('input', () => {
+    autosave.change(crlf ? editor.value.replace(/\n/g, '\r\n') : editor.value);
+  });
+  editor.addEventListener('blur', autosave.flush);
   editAction.replaceWith(actions);
   notebookAction.remove();
   save.addEventListener('click', () => form.requestSubmit());
@@ -697,26 +718,17 @@ function editWikiPage(page, content, editAction, notebookAction) {
   preview.addEventListener('click', event => {
     if (event.target.closest('a')) event.preventDefault();
   });
-  cancel.addEventListener('click', () => {
-    gutter.destroy();
-    dom.wikiBody.replaceChildren(renderedPage);
-    actions.replaceWith(editAction, notebookAction);
-    editAction.focus();
-  });
+  cancel.addEventListener('click', () => form.requestSubmit());
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (save.disabled) return;
     save.disabled = cancel.disabled = previewButton.disabled = editor.disabled = true;
-    status.textContent = 'Saving...';
-    try {
-      await api.saveWikiPage(page, editor.value, content);
-      if (state.currentPage === page && form.isConnected) {
-        gutter.destroy();
-        await openPage(page, { historyMode: 'none' });
-      }
-    } catch (error) {
-      status.textContent = `Could not save page: ${error.message}`;
+    if (!await autosave.flush()) {
       save.disabled = cancel.disabled = previewButton.disabled = editor.disabled = false;
+      return;
+    }
+    if (state.currentPage === page && form.isConnected) {
+      await openPage(page, { historyMode: 'none' });
     }
   });
   dom.wikiBody.append(form);

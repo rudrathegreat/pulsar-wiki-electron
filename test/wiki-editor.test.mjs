@@ -170,7 +170,7 @@ test('adding blocks reuses empty paragraphs and keeps the declaration last', () 
   for (const footer of ['', '\n\n**AI declaration**: Original. Details.']) {
     const { tr, write } = edit('# Title' + footer);
     selectAppendParagraph(tr);
-    assert.equal(tr.docChanged, false);
+    assert.equal(write(tr.doc), '# Title' + footer);
     tr.insertText('One');
     selectAppendParagraph(tr);
     assert.equal(write(tr.doc), '# Title\n\nOne' + footer);
@@ -231,10 +231,16 @@ test('checkbox toggles persist as Markdown and reopen as tasks', () => {
   assert.equal(readPage(result).doc.firstChild.firstChild.attrs.checked, true);
 });
 
-test('the empty insertion paragraph stays above the AI declaration', () => {
+test('Related pages leads directly into the declaration until a block is requested', () => {
   const footer = '**AI declaration**: Original. Details.\n';
-  const { doc, write, tr } = edit('# Title\n\n' + footer);
-  assert.equal(write(tr.insertText('Notes', doc.firstChild.nodeSize + 1).doc), '# Title\n\nNotes\n\n' + footer);
+  const related = '## Related pages\n\n- [[timing]]\n\n';
+  const { doc, write, tr } = edit(related + footer);
+  assert.equal(doc.childCount, 3);
+  assert.equal(doc.child(1).type, schema.nodes.bullet_list);
+  assert.match(doc.lastChild.textContent, /^AI declaration:/);
+  selectAppendParagraph(tr);
+  assert.equal(write(tr.doc), related + footer);
+  assert.equal(write(tr.insertText('Notes').doc), related + 'Notes\n\n' + footer);
 });
 
 test('display equations retain source and untouched tables retain original markup', () => {
@@ -267,7 +273,7 @@ test('leaving display math moves to the next block without splitting the equatio
     exitMathBlock(tr);
     assert.equal(tr.selection.$from.parent, tr.doc.child(1));
     assert.equal(tr.selection.$from.parentOffset, 0);
-    assert.equal(tr.docChanged, false);
+    assert.equal(write(tr.doc), equation + tail);
     assert.equal(write(tr.insertText('Here').doc), equation + '\n\nHere' + tail.replace(/^\n\nNext$/, 'Next'));
   }
 });
