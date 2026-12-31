@@ -1,17 +1,25 @@
-.wiki-inline .wiki-code {
-  color-scheme: dark;
-  margin-bottom: 16px;
-}
+.wiki-inline .wiki-code { margin-bottom: 16px; }
 
-[data-theme="light"] .wiki-inline .wiki-code { color-scheme: light; }
+/* Resolve light-dark() against the wiki theme, including during inline entry. */
+.wiki-inline :is(.wiki-code, code[data-language], [data-kind="inline_code"]),
+.wiki-inline-language { color-scheme: dark; }
+[data-theme="light"] .wiki-inline :is(.wiki-code, code[data-language], [data-kind="inline_code"]),
+[data-theme="light"] .wiki-inline-language { color-scheme: light; }
 
 .wiki-code-header {
   display: flex;
   align-items: flex-start;
 }
 
+.wiki-inline-language[hidden] { display: none; }
+.wiki-inline-language {
+  position: fixed;
+  z-index: 149;
+}
+.wiki-code-header.wiki-inline-language select { max-width: none; }
+
 /* Round the inside corner where the tab joins the code area. */
-.wiki-code-header::after {
+.wiki-code > .wiki-code-header::after {
   content: "";
   align-self: flex-end;
   flex: 0 0 var(--radius);
@@ -118,17 +126,17 @@
 .wiki-code-header option:checked { font-weight: 600; }
 .wiki-code-header option::checkmark { order: 1; margin-left: auto; }
 
-.wiki-code select:hover { background: color-mix(in srgb, var(--surface), var(--text-1) 8%); }
+.wiki-code-header select:hover { background: color-mix(in srgb, var(--surface), var(--text-1) 8%); }
 .wiki-inline .wiki-code pre:has(> code) {
   margin: 0;
   border: none;
   border-radius: 0 var(--radius) var(--radius) var(--radius);
 }
-.wiki-code .syntax-comment { color: light-dark(#087408, #7fb36b); }
-.wiki-code :is(.syntax-keyword, .syntax-tag, .syntax-atrule) { color: light-dark(#0000cc, #c586c0); }
-.wiki-code :is(.syntax-string, .syntax-char, .syntax-attr-value, .syntax-string-interpolation, .syntax-template-string) { color: light-dark(#a31515, #ce9178); }
-.wiki-code :is(.syntax-function, .syntax-function-name) { color: light-dark(#795e26, #dcdcaa); }
-.wiki-code :is(.syntax-number, .syntax-unit) { color: light-dark(#09664a, #b5cea8); }
-.wiki-code :is(.syntax-builtin, .syntax-class-name, .syntax-selector) { color: light-dark(#267f78, #4ec9b0); }
-.wiki-code :is(.syntax-property, .syntax-variable, .syntax-parameter, .syntax-attr-name) { color: light-dark(#0451a5, #9cdcfe); }
-.wiki-code :is(.syntax-boolean, .syntax-constant, .syntax-symbol, .syntax-decorator) { color: light-dark(#0000cc, #569cd6); }
+.wiki-inline .syntax-comment { color: light-dark(#087408, #7fb36b); }
+.wiki-inline :is(.syntax-keyword, .syntax-tag, .syntax-atrule) { color: light-dark(#0000cc, #c586c0); }
+.wiki-inline :is(.syntax-string, .syntax-char, .syntax-attr-value, .syntax-string-interpolation, .syntax-template-string) { color: light-dark(#a31515, #ce9178); }
+.wiki-inline :is(.syntax-function, .syntax-function-name) { color: light-dark(#795e26, #dcdcaa); }
+.wiki-inline :is(.syntax-number, .syntax-unit) { color: light-dark(#09664a, #b5cea8); }
+.wiki-inline :is(.syntax-builtin, .syntax-class-name, .syntax-selector) { color: light-dark(#267f78, #4ec9b0); }
+.wiki-inline :is(.syntax-property, .syntax-variable, .syntax-parameter, .syntax-attr-name) { color: light-dark(#0451a5, #9cdcfe); }
+.wiki-inline :is(.syntax-boolean, .syntax-constant, .syntax-symbol, .syntax-decorator) { color: light-dark(#0000cc, #569cd6); }

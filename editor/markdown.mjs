@@ -65,7 +65,7 @@ export const schema = new Schema({
       table_cell: cellSpec('td'),
       formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
       inline_draft: {
-        attrs: { kind: {} },
+        attrs: { kind: {}, params: { default: '' } },
         group: 'inline', inline: true, content: 'text*', marks: '', code: true,
         toDOM: node => ['span', { class: 'wiki-inline-draft', 'data-kind': node.attrs.kind, spellcheck: 'false' }, 0],
       },
@@ -76,7 +76,11 @@ export const schema = new Schema({
         toDOM: () => ['pre', 0],
       },
     }),
-  marks: marks.update('link', {
+  marks: marks.update('code', {
+    ...marks.get('code'),
+    attrs: { params: { default: '' } },
+    toDOM: mark => ['code', { 'data-language': mark.attrs.params }, 0],
+  }).update('link', {
     ...marks.get('link'),
     toDOM({ attrs: { href, title } }) {
       return ['a', { ...linkAttributes(href), title, rel: 'noopener noreferrer' }, 0];
@@ -85,6 +89,17 @@ export const schema = new Schema({
 });
 
 const md = new MarkdownIt('commonmark', { html: false }).enable(['table', 'strikethrough']);
+// Only consume metadata immediately following a Markdown code span.
+md.inline.ruler.before('text', 'inline_code_language', (state, silent) => {
+  if (silent || state.src[state.pos] !== '<' || state.pending) return false;
+  const code = state.tokens.at(-1);
+  if (code?.type !== 'code_inline' || code.info) return false;
+  const match = /^<!--pw-lang:([a-z]+)-->/.exec(state.src.slice(state.pos));
+  if (!match) return false;
+  code.info = match[1];
+  state.pos += match[0].length;
+  return true;
+});
 export const inlineSyntax = /(\[\[[^\]\n]+\]\]|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\n\\])+(?<!\s)\$)/;
 md.inline.ruler.before('escape', 'formula', (state, silent) => {
   if (!'[$\\'.includes(state.src[state.pos])) return false;
@@ -126,6 +141,7 @@ function cellAttrs(token) {
 
 const parser = new MarkdownParser(schema, { parse: tokens => tokens }, {
   ...defaultMarkdownParser.tokens,
+  code_inline: { mark: 'code', getAttrs: token => ({ params: token.info || '' }) },
   table: { block: 'table' },
   thead: { ignore: true },
   tbody: { ignore: true },
@@ -198,7 +214,17 @@ const serializer = new MarkdownSerializer({
     if (node.attrs.checked != null) state.write(node.attrs.checked ? '[x] ' : '[ ] ');
     state.renderContent(node);
   },
-}, { ...defaultMarkdownSerializer.marks, strike: { open: '~~', close: '~~', mixable: true } });
+}, {
+  ...defaultMarkdownSerializer.marks,
+  code: {
+    ...defaultMarkdownSerializer.marks.code,
+    close(state, mark, parent, index) {
+      const close = defaultMarkdownSerializer.marks.code.close(state, mark, parent, index);
+      return mark.attrs.params ? close + '<!--pw-lang:' + mark.attrs.params + '-->' : close;
+    },
+  },
+  strike: { open: '~~', close: '~~', mixable: true },
+});
 
 function contentEnd(doc) {
   const last = doc.lastChild;
@@ -210,7 +236,7 @@ function contentEnd(doc) {
 function inlineContent(node) {
   const value = node.textContent;
   if (!value.trim()) return null;
-  if (node.attrs.kind === 'inline_code') return schema.text(value, [schema.marks.code.create()]);
+  if (node.attrs.kind === 'inline_code') return schema.text(value, [schema.marks.code.create({ params: node.attrs.params })]);
   return schema.nodes.formula.create({ source: '$' + value.trim() + '$' });
 }
 

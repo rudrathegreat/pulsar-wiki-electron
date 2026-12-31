@@ -1201,10 +1201,19 @@ body {
   margin-bottom: 16px;
 }
 
+.wiki-inline code[data-language],
+.wiki-inline .wiki-inline-draft[data-kind="inline_code"],
 .md-body pre:has(> code),
 .wiki-inline:focus .wiki-math.editing > pre {
   background: var(--surface);
   border: none;
+}
+
+.wiki-inline code[data-language],
+.wiki-inline .wiki-inline-draft[data-kind="inline_code"] {
+  color: var(--text-1);
+  padding: 2px 7px;
+  box-decoration-break: clone;
 }
 
 .md-body pre code {

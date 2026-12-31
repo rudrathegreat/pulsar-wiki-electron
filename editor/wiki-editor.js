@@ -10,6 +10,7 @@ import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, 
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
+import { inlineLanguage } from './inline-language.mjs';
 import './code-block.css';
 
 const n = schema.nodes;
@@ -244,7 +245,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
     state: EditorState.create({ doc, plugins: [
-      history(), rules, codeHighlighting,
+      history(), rules, codeHighlighting, inlineLanguage,
       keymap({
         'Mod-s': () => { save(); return true; },
         'Mod-z': undo, 'Mod-y': redo, 'Mod-Shift-z': redo,

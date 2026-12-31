@@ -625,4 +625,10 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Inline code | Matched [inline code typography](../public/style.css) to regular code blocks during and after entry. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the shared typography for inline code and code blocks.
+| 2026-12-31 | Inline code | Added a [language selector](../editor/inline-language.mjs) on hover and focus and saved each snippet’s language for [syntax highlighting](../editor/code-block.mjs). |
+
+| 2026-12-31 | Inline code | Removed the prompt from the [language selector](../editor/inline-language.mjs) and matched [code colours](../editor/code-block.css) in both themes. |
+
+| 2026-12-31 | Inline code | Centred the [language selector](../editor/inline-language.mjs) and increased [padding](../public/style.css) during and after entry. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the selector position and inline code padding.

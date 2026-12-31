@@ -72,16 +72,7 @@ function languageOption(id, name) {
   return option;
 }
 
-export function codeBlockView(node, view, getPos) {
-  const dom = document.createElement('div');
-  dom.className = 'wiki-code';
-  const header = document.createElement('div');
-  header.className = 'wiki-code-header';
-  header.contentEditable = 'false';
-  const title = document.createElement('input');
-  title.placeholder = 'Add title';
-  title.setAttribute('aria-label', 'Code block title');
-  title.spellcheck = false;
+export function languageSelector() {
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Code language');
   // Let the browser mirror the selected option, including its icon.
@@ -94,6 +85,27 @@ export function codeBlockView(node, view, getPos) {
   options.className = 'wiki-code-languages';
   for (const [id, name] of languages) options.append(languageOption(id, name));
   select.append(options);
+  function setLanguage(id) {
+    if (select.value !== id) {
+      if (select.length > languages.size) select.remove(languages.size);
+      if (!languages.has(id)) options.append(languageOption(id, id));
+      select.value = id;
+    }
+  }
+  return { select, setLanguage };
+}
+
+export function codeBlockView(node, view, getPos) {
+  const dom = document.createElement('div');
+  dom.className = 'wiki-code';
+  const header = document.createElement('div');
+  header.className = 'wiki-code-header';
+  header.contentEditable = 'false';
+  const title = document.createElement('input');
+  title.placeholder = 'Add title';
+  title.setAttribute('aria-label', 'Code block title');
+  title.spellcheck = false;
+  const { select, setLanguage } = languageSelector();
   const pre = document.createElement('pre');
   const contentDOM = document.createElement('code');
   contentDOM.spellcheck = false;
@@ -105,12 +117,7 @@ export function codeBlockView(node, view, getPos) {
     node = next;
     const name = codeTitle(node.attrs.params);
     if (title.value !== name) title.value = name;
-    const id = language(node);
-    if (select.value !== id) {
-      if (select.length > languages.size) select.remove(languages.size);
-      if (!languages.has(id)) options.append(languageOption(id, id));
-      select.value = id;
-    }
+    setLanguage(language(node));
     return true;
   }
   update(node);
@@ -145,9 +152,8 @@ export function codeBlockView(node, view, getPos) {
 
 // Cache relative offsets by immutable node so edits elsewhere reuse tokenisation.
 const cache = new WeakMap();
-function ranges(node) {
+function ranges(node, id) {
   if (cache.has(node)) return cache.get(node);
-  const id = language(node);
   const result = [];
   let offset = 0;
   function walk(tokens, type) {
@@ -170,12 +176,15 @@ function ranges(node) {
 function highlight(doc) {
   const spans = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === 'code_block') {
-      for (const [from, to, type] of ranges(node)) {
-        spans.push(Decoration.inline(pos + 1 + from, pos + 1 + to, { class: 'syntax-' + type }));
+    const mark = node.isText && node.type.schema.marks.code.isInSet(node.marks);
+    const code = mark || (node.type.name === 'code_block' || node.attrs.kind === 'inline_code' ? node : null);
+    if (code) {
+      const start = mark ? pos : pos + 1;
+      for (const [from, to, type] of ranges(node, language(code))) {
+        spans.push(Decoration.inline(start + from, start + to, { class: 'syntax-' + type }));
       }
     }
-    return !node.isTextblock;
+    return !code;
   });
   return DecorationSet.create(doc, spans);
 }

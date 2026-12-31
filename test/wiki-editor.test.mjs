@@ -40,6 +40,27 @@ test('code colours follow edits and language changes without altering Markdown',
   }
 });
 
+test('inline language survives typing, completion and reopening, and plain text clears it', () => {
+  const { tr, write } = edit('See /icode and `42`');
+  tr.setSelection(TextSelection.create(tr.doc, 11));
+  startInlineDraft(tr, 6, 'inline_code');
+  tr.setNodeAttribute(tr.selection.$from.before(), 'params', 'python');
+  tr.insertText('return 42');
+  const saved = 'See `return 42`<!--pw-lang:python--> and `42`';
+  assert.equal(write(tr.doc), saved);
+  finishInlineDraft(tr);
+  assert.equal(write(tr.doc), saved);
+  const { doc, write: saveAgain } = readPage(saved);
+  assert.ok(doc.eq(tr.doc));
+  const state = EditorState.create({ doc, plugins: [codeHighlighting] });
+  const spans = codeHighlighting.getState(state).find();
+  assert.deepEqual(spans.map(s => [s.type.attrs.class, doc.textBetween(s.from, s.to)]),
+    [['syntax-keyword', 'return'], ['syntax-number', '42']]);
+  const plain = state.apply(state.tr.addMark(5, 14, schema.marks.code.create()));
+  assert.equal(saveAgain(plain.doc), 'See `return 42` and `42`');
+  assert.deepEqual(codeHighlighting.getState(plain).find(), []);
+});
+
 for (const [type, query, value, expected] of [
   ['inline_code', '/icode', 'a_b()', '`a_b()`'],
   ['inline_math', '/imath', 'a_i', '$a_i$'],
