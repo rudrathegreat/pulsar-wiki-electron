@@ -196,4 +196,6 @@ With the caret immediately after inline math or code, press **Left Arrow** to [r
 
 Use the [arrow keys](../editor/wiki-editor.js) to move across either edge of inline math or code. A [small gap](../public/style.css) separates the caret from the box when typing adds ordinary text.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes the spacing and cursor for horizontal table scrollbars.
+Hover over a block or place the caret inside it to reveal the [controls at its top left](../editor/block-controls.mjs). Click **+** to [choose a block to insert below](../editor/wiki-editor.js), or drag the six dots until the line marks where you want to drop the block. Lists, quotes and tables move as a unit. Inline content moves with its parent block.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes how to insert and rearrange blocks in the wiki editor.

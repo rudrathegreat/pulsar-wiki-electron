@@ -2,11 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { splitBlock } from 'prosemirror-commands';
+import { history, undo } from 'prosemirror-history';
+import { addBelow, moveBlock } from '../editor/block-controls.mjs';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, exitMathBlock,
   startInlineDraft, finishInlineDraft, exitInlineAtEnd, enterInlineAtStart, exitInlineAtStart,
   reopenInline } from '../editor/markdown.mjs';
+
+test('add below inserts a focused paragraph after the entire list', () => {
+  const { doc, write } = readPage('- one\n- two\n\nNext');
+  const state = EditorState.create({ doc });
+  const added = state.apply(addBelow(state, 0));
+  assert.equal(added.selection.$from.parent, added.doc.child(1));
+  assert.equal(added.doc.child(1).type, schema.nodes.paragraph);
+  assert.equal(write(added.tr.insertText('Here').doc), '- one\n- two\n\nHere\n\nNext');
+});
+
+test('moving a block preserves inline formatting, caret and undo history', () => {
+  const source = 'With **bold** and `code`\n\n> Quote\n\nLast';
+  const { doc, write } = readPage(source);
+  let state = EditorState.create({ doc, selection: TextSelection.create(doc, 3), plugins: [history()] });
+  assert.equal(moveBlock(state, 0, 0), null);
+  assert.equal(moveBlock(state, 0, 1), null);
+  state = state.apply(moveBlock(state, 0, 3));
+  assert.equal(write(state.doc), '> Quote\n\nLast\n\nWith **bold** and `code`');
+  assert.equal(state.selection.$head.parent, doc.firstChild);
+  assert.equal(state.selection.$head.parentOffset, 2);
+  assert.equal(write(moveBlock(state, 2, 0).doc), source);
+  assert.ok(undo(state, tr => { state = state.apply(tr); }));
+  assert.equal(write(state.doc), source);
+});
 
 test('code titles survive Markdown round trips and preserve fence options', () => {
   const name = 'Plot "pulse" `profile` \\ 1';

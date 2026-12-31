@@ -645,4 +645,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Tables | Set the [horizontal table scrollbar cursor](../public/style.css) to a pointing hand for hovering and dragging. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the table scrollbar spacing and cursor changes.
+| 2026-12-31 | Wiki editor | Added [block insertion and drag handles](../editor/block-controls.mjs) in the [left margin](../public/style.css) and [tests for insertion, movement and undo](../test/wiki-editor.test.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the new block controls and their regression tests.

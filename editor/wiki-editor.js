@@ -13,6 +13,7 @@ import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
 import { inlineLanguage } from './inline-language.mjs';
 import './code-block.css';
+import { blockControls } from './block-controls.mjs';
 
 const n = schema.nodes;
 // The first search alias is also the displayed slash shortcut.
@@ -260,10 +261,11 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
   }
+  const panel = root.closest('#panel-wiki');
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
     state: EditorState.create({ doc, plugins: [
-      history(), rules, codeHighlighting, inlineLanguage,
+      history(), rules, codeHighlighting, inlineLanguage, blockControls(root, panel, openPicker),
       keymap({
         'Mod-s': () => { save(); return true; },
         'Mod-z': undo, 'Mod-y': redo, 'Mod-Shift-z': redo,
@@ -379,16 +381,16 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   add.textContent = '+ Add block';
   add.setAttribute('aria-label', 'Add block at end of page');
   add.setAttribute('aria-haspopup', 'listbox');
-  add.onclick = () => {
-    view.dispatch(selectAppendParagraph(view.state.tr).scrollIntoView());
+  add.onclick = () => openPicker(selectAppendParagraph(view.state.tr));
+  function openPicker(tr) {
+    view.dispatch(tr.scrollIntoView());
     view.focus();
     adding = true;
     dismissed = false;
     showMenu();
-  };
+  }
   row.append(add);
   root.append(row);
-  const panel = root.closest('#panel-wiki');
   const position = () => { if (!menu.hidden) showMenu(); };
   panel.addEventListener('scroll', position);
   window.addEventListener('resize', position);
