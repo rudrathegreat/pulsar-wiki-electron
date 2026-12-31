@@ -251,6 +251,24 @@ test('failed prompts are not persisted or replayed and create only sanitized dia
   assert.deepEqual(store.get(thread.id).messages.map(message => message.text), ['working prompt', 'Recovered answer']);
 });
 
+test('old chats receive source instructions and show the same linked answer that is saved', async t => {
+  const store = temporaryStore(t);
+  const thread = store.create({ title: 'Existing', instructionSnapshot: 'Old guidance' });
+  const service = new AgentService({
+    threadStore: store,
+    authService: { async inferenceConfig() { return {}; } },
+    wikiTools: { definitions: () => [], sourceLinker: () => require('../agent/source-links').sourceLinker(['paper.txt']) },
+    providerFactory: () => ({ async runTurn({ instructions }) {
+      assert.match(instructions, /Old guidance[\s\S]*clickable Markdown link/);
+      return { text: 'See paper.txt.' };
+    } }),
+  });
+  let live;
+  await service.runTurn({ threadId: thread.id, text: 'Source?', onLinkedReply: text => { live = text; } });
+  assert.equal(live, 'See [paper.txt](/#file/paper.txt).');
+  assert.equal(store.get(thread.id).messages.at(-1).text, live);
+});
+
 test('request-time cancellation is not recorded as a failure', async t => {
   const store = temporaryStore(t);
   const service = new AgentService({

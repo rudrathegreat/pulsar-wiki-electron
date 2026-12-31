@@ -29,6 +29,8 @@ const LOCAL_TOOL_GUIDANCE = `
 
 ## Local wiki tool protocol
 
+In every reply, wiki edit, Sources list and log entry, make every saved source citation a clickable Markdown link. Copy the link field returned by list_sources or read_source, for example [2612.24397.pdf](/#file/2612.24397.pdf). Keep more specific supplied page or passage links. Never cite files as plain filenames, inline code or relative paths. Verify files before citing them and identify missing sources without inventing links.
+
 Use the exact JSON fields in each tool schema. In particular, use \`name\` for \`read_wiki_page\` and \`query\` for \`search_wiki\`. Page names are lowercase and hyphenated, without a directory path. A \`read_wiki_page\` result with \`exists: false\` is an expected absence check, not a reason to stop. To create or edit a normal wiki page, use \`apply_wiki_changes\` with the page and the updated \`index\`; it appends the log automatically. Never claim that a page was created unless that tool returned successfully.
 
 In every chat response, link each reference to an existing wiki page using [[page-name]] or [[page-name|descriptive title]], including citations and pages created or changed. For example, write [[pulsar-timing|Pulsar timing]], not \`pulsar-timing\`, \`wiki/pulsar-timing.md\`, or a plain page name. Do not wrap wiki links in code formatting. Use actual page names verified through the wiki tools; do not invent links to missing pages. Ordinary technical terms and code that are not page references may remain unlinked.`;
@@ -83,7 +85,7 @@ class AgentService {
     return this.threadStore.rename(thread.id, title);
   }
 
-  async runTurn({ threadId, text, onDelta, onTool, onTitle, signal, allowedTools = null }) {
+  async runTurn({ threadId, text, onDelta, onTool, onTitle, onLinkedReply, signal, allowedTools = null }) {
     if (typeof text !== 'string' || !text.trim()) throw new AgentServiceError('A chat message is required.', 'invalid-message');
     if (signal?.aborted) throw new AgentServiceError('The chat request was stopped.', 'aborted');
 
@@ -125,14 +127,16 @@ class AgentService {
       if (!result?.text?.trim()) {
         throw new AgentServiceError('The model completed without a usable message. Please try again.', 'empty-response');
       }
+      const reply = this.wikiTools.sourceLinker?.()(result.text) ?? result.text;
       const saved = this.threadStore.append(threadId, [
         { role: 'user', text: userText },
-        { role: 'assistant', text: result.text },
+        { role: 'assistant', text: reply },
       ], {
         provider: connection.provider || 'chatgpt',
         model: connection.model,
         toolEvents,
       });
+      if (reply !== result.text) onLinkedReply?.(reply);
       if (thread.title === 'New chat' && thread.messages.length === 0) {
         void this.generateTitle(saved, connection).then(title => { if (title) onTitle?.(title); }).catch(() => {});
       }

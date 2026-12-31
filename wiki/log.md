@@ -583,4 +583,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki links | Made relative source citations clickable in the [wiki editor](../editor/markdown.mjs) and [Markdown previews](../public/reading.js). Added support for relative wiki page links in the editor. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the changes to source citation and wiki link rendering.
+| 2026-12-31 | Source citations | Updated [AI guidance](../GEMINI.md) and added [automatic source links](../agent/source-links.js) to replies and wiki writes. The [wiki tool](../agent/wiki-tools.js) checks changed Sources fields before saving. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the source linking and validation changes.

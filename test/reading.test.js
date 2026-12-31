@@ -90,7 +90,7 @@ test('Add automatically creates a cited paper note using explicit agent instruct
   const result = await completed(f.service, task.id);
   assert.equal(result.status, 'completed'); assert.equal(result.publication.page, 'paper');
   const content = fs.readFileSync(path.join(f.wikiDir, 'paper.md'), 'utf8');
-  assert.match(content, /### Timing noise/); assert.match(content, /\*\*Sources\*\*: paper.txt/);
+  assert.match(content, /### Timing noise/); assert.ok(content.includes('**Sources**: [paper.txt](/#file/paper.txt)'));
   assert.ok(content.includes(`### Timing noise\n\n> ${h.text}\n\n[paper.txt, page 1]`));
   assert.ok(content.indexOf(`> ${h.text}`) < content.indexOf('Timing residuals reveal noise'));
   assert.ok(content.includes(`[paper.txt, page 1](/#reading/${h.documentId}/${h.id}?revision=${h.revision})`));
@@ -140,7 +140,7 @@ test('automatic notes preserve the latest existing content, citations and concur
   assert.equal(result.status, 'completed');
   const content = fs.readFileSync(path.join(f.wikiDir, 'timing.md'), 'utf8');
   assert.match(content, /Existing content/); assert.match(content, /Concurrent note \(source: new-independent.pdf\)/);
-  assert.match(content, /\*\*Sources\*\*: paper.txt, other.txt/);
+  assert.ok(content.includes('**Sources**: [paper.txt](/#file/paper.txt), [other.txt](/#file/other.txt)'));
   assert.ok(content.indexOf('### Rotation assumption') < content.indexOf('## Related pages'));
 });
 
@@ -845,5 +845,5 @@ test('later concept updates preserve previously published provenance from other 
   assert.equal(f.service.publishArtifact(update.id, { revision: update.revision, reviewed: true }).page, 'reading-summary');
   const published = fs.readFileSync(path.join(f.wikiDir, 'reading-summary.md'), 'utf8');
   assert.ok(published.includes(`/#reading/${first.documentId}/${first.id}?revision=1`)); assert.ok(published.includes(`/#reading/${second.documentId}/${second.id}?revision=1`));
-  assert.match(published, /\*\*Sources\*\*: paper.txt, other.txt/);
+  assert.ok(published.includes('**Sources**: [paper.txt](/#file/paper.txt), [other.txt](/#file/other.txt)'));
 });

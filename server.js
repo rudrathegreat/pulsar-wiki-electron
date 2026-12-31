@@ -923,6 +923,9 @@ wss.on('connection', (ws, request) => {
         threadId: message.threadId,
         text: message.text,
         signal: controller.signal,
+        onLinkedReply: text => {
+          if (activeTurn?.id === id) send({ type: 'linked-reply', threadId: message.threadId, text });
+        },
         onDelta: text => {
           if (activeTurn?.id !== id) return;
           partialReply += text;

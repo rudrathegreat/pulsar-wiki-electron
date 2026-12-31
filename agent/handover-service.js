@@ -2,6 +2,7 @@
 
 const { AgentServiceError } = require('./agent-service');
 const { createProvider } = require('./providers');
+const { sourceLinker } = require('./source-links');
 
 // Keep the entire evidence set in one request. Reject oversized sets instead of
 // silently dropping the ends of files or asking the model to choose what to read.
@@ -14,14 +15,14 @@ Return only a Markdown document, without a surrounding code fence or conversatio
 
 **Summary**: One or two sentences identifying the project and purpose of this guide.
 
-**Sources**: List all supplied material names.
+**Sources**: Link every supplied material by name.
 
 **Last updated**: Use the supplied date.
 
 ---
 
 Cover the project overview and current state; material inventory; methods, environment and reproducibility; results and interpretation; decisions and rationale; people and ownership; assumptions and limitations; unresolved questions and risks; and prioritised next steps. Say when information is missing instead of filling gaps. Include recorded commands and dependencies when supported. Make this a useful continuation guide, not just a file summary.
-Cite factual claims using (source: filename) for raw files, [[page-name]] for wiki pages, and supplied saved-cell links for notebooks. Preserve qualifications, units and uncertainty. End with ## Review record containing an unchecked reviewer checkbox, followed by ## Related pages linking the supplied wiki pages (or state that none were selected). This is a draft for review; do not claim it has been reviewed or published.`;
+Cite factual claims using (source: [filename.pdf](/#file/filename.pdf)) for raw files with URL-encoded destinations, [[page-name]] for wiki pages, and supplied saved-cell links for notebooks. Preserve qualifications, units and uncertainty. End with ## Review record containing an unchecked reviewer checkbox, followed by ## Related pages linking the supplied wiki pages (or state that none were selected). This is a draft for review; do not claim it has been reviewed or published.`;
 
 function selection(values, available, label) {
   if (values === undefined) return [];
@@ -103,7 +104,7 @@ class HandoverService {
     signal.throwIfAborted();
     const draft = typeof result?.text === 'string' ? result.text.trim().replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, '$1').trim() : '';
     if (!draft || !/^# Project Handover\s*$/m.test(draft)) throw new AgentServiceError('The model did not return a usable Markdown handover. Try generating again.', 'empty-response');
-    return { draft, requiresReview: true, selected: { pages, sources, notebooks } };
+    return { draft: sourceLinker(sources)(draft), requiresReview: true, selected: { pages, sources, notebooks } };
   }
 }
 

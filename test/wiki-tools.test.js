@@ -23,6 +23,46 @@ function fixture(t) {
   return { root, wiki, raw, data, tools: new WikiTools({ rootDir: root, wikiDir: wiki, rawDir: raw, dataDir: data }) };
 }
 
+test('AI writes use verified file links throughout pages, the index and log', async t => {
+  const { tools, raw } = fixture(t);
+  fs.writeFileSync(path.join(raw, '2612.24397.pdf'), '');
+  fs.writeFileSync(path.join(raw, 'A paper (1).pdf'), '');
+  const link = '[2612.24397.pdf](/#file/2612.24397.pdf)';
+  assert.equal(tools.listSources().find(s => s.name === '2612.24397.pdf').link, link);
+  assert.equal((await tools.readSource({ name: 'paper.txt' })).link, '[paper.txt](/#file/paper.txt)');
+  const preserved = [
+    '[page](/#file/paper.txt?page=7)', '[passage](/#reading/doc/id?revision=2)',
+    '[external](https://example.org/paper.txt)', '[[timing|paper.txt]]', 'missing.pdf',
+    '> paper.txt', '```js\nconst file = "paper.txt";\n```', '`open("paper.txt")`',
+  ].join('\n');
+  const save = content => tools.execute('apply_wiki_changes', {
+    changes: [{ name: 'timing', content }, { name: 'index', content: 'See 2612.24397.pdf.' }],
+    logSummary: 'Read raw/2612.24397.pdf.',
+  });
+  await save('**Sources**: 2612.24397.pdf, `paper.txt`, A paper (1).pdf\n' +
+    '[Paper](../raw/2612.24397.pdf#page=3)\n(source: paper.txt)\n' + preserved);
+  const page = tools.readWikiPage({ name: 'timing' }).content;
+  assert.equal(page, '**Sources**: ' + link + ', [paper.txt](/#file/paper.txt), [A paper (1).pdf](/#file/A%20paper%20%281%29.pdf)\n' +
+    '[Paper](/#file/2612.24397.pdf?page=3)\n(source: [paper.txt](/#file/paper.txt))\n' + preserved);
+  assert.equal(tools.readWikiPage({ name: 'index' }).content, 'See ' + link + '.');
+  assert.ok(tools.readWikiPage({ name: 'log' }).content.includes('Read ' + link + '.'));
+  await save(page);
+  assert.equal(tools.readWikiPage({ name: 'timing' }).content, page);
+});
+
+test('unresolved AI source lists return a correction before any page is written', async t => {
+  const { tools } = fixture(t);
+  for (const source of ['Unlinked paper', 'paper.txt, missing.pdf', '[Missing](/#file/missing.pdf)']) {
+    await assert.rejects(tools.execute('apply_wiki_changes', {
+      changes: [{ name: 'index', content: '# Changed' }, { name: 'new-page', content: '**Sources**: ' + source }],
+      logSummary: 'Update',
+    }), { code: 'invalid-source-links' });
+    assert.equal(tools.readWikiPage({ name: 'index' }).content, '# Index\n');
+    assert.equal(tools.readWikiPage({ name: 'new-page' }).exists, false);
+    assert.equal(tools.readWikiPage({ name: 'log' }).content, '# Wiki log\n');
+  }
+});
+
 test('wiki tools provide bounded reads and reject traversal', async t => {
   const { tools } = fixture(t);
   const page = tools.readWikiPage({ name: 'timing', offset: 2, maxChars: 8 });

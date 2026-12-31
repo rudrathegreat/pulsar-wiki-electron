@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ReadingError, COLORS, ARTIFACT_TYPES, anchors, ids, text, imageData, hash } = require('./reading-store');
 const { createProvider } = require('./providers');
+const { sourceHref } = require('./source-links');
 const { citedPaperIndexes, renderResearchAnswer, wikiReferences } = require('./reading-references');
 
 const EXTRACTION_VERSION = `pdfjs-${require('pdfjs-dist/package.json').version}-text-items-v1`;
@@ -338,7 +339,7 @@ class ReadingService {
     if (references.some(ref => !valid.has(ref))) throw new ReadingError('The draft contains unresolved source references. Remove or correct them before publishing.', 'invalid-citations');
     const names = new Set(snapshot.documents.flatMap(d => d.aliases));
     for (const w of snapshot.wikiPages) for (const filename of sourceCitations(w.content)) names.add(filename);
-    const sourceLinks = new Set(snapshot.documents.flatMap(d => d.aliases.map(name => `/#file/${encodeURIComponent(name)}`)));
+    const sourceLinks = new Set(snapshot.documents.flatMap(d => d.aliases.flatMap(name => [sourceHref(name), `/#file/${encodeURIComponent(name)}`])));
     for (const h of snapshot.highlights) sourceLinks.add(passageUrl(h.documentId, h.id, null, h.revision));
     for (const filename of sourceCitations(content)) {
       const link = filename.match(/^\[[^\]\n]+\]\(([^\s]+)\)$/);
@@ -638,7 +639,7 @@ class ReadingService {
     const insertion = boundaries.length ? Math.min(...boundaries) : content.length;
     // Insert into the latest page, so other notes or edits made during inference are preserved.
     content = content.slice(0, insertion).trimEnd() + `\n\n${linked}\n\n` + content.slice(insertion).trimStart();
-    content = content.replace(/\*\*Sources\*\*:([^\n]*)/, (_match, current) => `**Sources**:${current}${sources.filter(source => !current.split(',').map(s => s.trim()).includes(source)).map(source => `, ${source}`).join('')}`)
+    content = content.replace(/\*\*Sources\*\*:([^\n]*)/, (_match, current) => `**Sources**:${current}${sources.filter(source => !current.includes('](' + sourceHref(source) + ')') && !current.split(',').map(s => s.trim()).includes(source)).map(source => `, ${source}`).join('')}`)
       .replace(/\*\*Last updated\*\*:[^\n]*/, `**Last updated**: ${date}`);
     if (content.length > 1000000) throw new ReadingError('The resulting wiki page is too large to save safely.');
     const currentIndex = this.wikiTools.readWikiPage({ name: 'index', maxChars: 1000000 });
@@ -647,7 +648,7 @@ class ReadingService {
     if (!index.includes(`[[${task.targetPage}]]`)) index += `\n- [[${task.targetPage}]]: Reading notes from ${sources.map(plain).join(', ')}.\n`;
     index = index.replace(/\*Last updated:[^*]+\*/, `*Last updated: ${date}*`);
     this.wikiTools.applyWikiChanges({ changes: [{ name: task.targetPage, content }, { name: 'index', content: index }], logSummary: `Automatically added reading note to ${task.targetPage}; operation: ${operationId}; sources: ${sources.join(', ')}.` });
-    return { page: task.targetPage, contentHash: hash(content) };
+    return { page: task.targetPage, contentHash: hash(fs.readFileSync(this.wikiTools.wikiPath(task.targetPage))) };
   }
 
   async createArtifact(input) {
@@ -736,7 +737,7 @@ class ReadingService {
     const result = this.wikiTools.applyWikiChanges({ changes: [{ name, content: finalContent }, { name: 'index', content: index }], logSummary: `Published reviewed active-reading ${artifact.type} ${name}; sources: ${artifact.snapshot.documents.map(d => d.aliases[0]).join(', ')}.` });
     // The wiki transaction is authoritative; a secondary local-store failure must not encourage duplicate publication.
     let historySaved = true;
-    try { this.store.update('artifacts', id, artifact.revision, { publications: [...artifact.publications, { page: name, date: this.now(), contentHash: hash(finalContent), snapshot: artifact.snapshot }] }); } catch { historySaved = false; }
+    try { this.store.update('artifacts', id, artifact.revision, { publications: [...artifact.publications, { page: name, date: this.now(), contentHash: hash(fs.readFileSync(this.wikiTools.wikiPath(name))), snapshot: artifact.snapshot }] }); } catch { historySaved = false; }
     return { ...result, page: name, historySaved };
   }
 

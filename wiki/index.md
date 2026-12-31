@@ -172,4 +172,6 @@ After a timeout, [saved chats](../agent/thread-store.js) retain your prompt, any
 
 The [wiki editor](../editor/markdown.mjs) and [reading interface](../public/reading.js) open relative citations such as `../raw/paper.pdf` in the workspace reader. The saved Markdown keeps its original destination.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how relative source citations open in the reader.
+PulsarWiki [links saved source filenames](../agent/source-links.js) in completed AI replies and wiki updates. The [wiki tool](../agent/wiki-tools.js) checks new or changed Sources fields and asks the AI to correct unresolved citations before saving.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains automatic source linking and citation checks.

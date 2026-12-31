@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { sourceLink, sourceLinker, validSourceList } = require('./source-links');
 
 const MAX_READ_CHARS = 24000;
 const MAX_SEARCH_RESULTS = 20;
@@ -52,7 +53,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: 'apply_wiki_changes',
-    description: 'Atomically apply wiki Markdown changes. For normal page changes, include an updated index page. The operation appends wiki/log.md automatically.',
+    description: 'Atomically apply wiki Markdown changes. Use the clickable source links supplied by list_sources or read_source in citations and Sources lists. For normal page changes, include an updated index page. The operation appends wiki/log.md automatically.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -180,7 +181,7 @@ class WikiTools {
     return this.fs.readdirSync(this.rawDir)
       .filter(name => this.fs.statSync(path.join(this.rawDir, name)).isFile())
       .sort()
-      .map(name => ({ name, type: path.extname(name).slice(1).toLowerCase() || 'unknown' }));
+      .map(name => ({ name, link: sourceLink(name), type: path.extname(name).slice(1).toLowerCase() || 'unknown' }));
   }
 
   async sourceText(name) {
@@ -256,22 +257,30 @@ class WikiTools {
 
   async readSource({ name, offset, maxChars } = {}) {
     const fileName = safeName(name);
-    return { name: fileName, ...excerpt(await this.sourceText(fileName), offset, maxChars) };
+    return { name: fileName, link: sourceLink(fileName), ...excerpt(await this.sourceText(fileName), offset, maxChars) };
   }
 
-  applyWikiChanges({ changes, logSummary } = {}) {
+  sourceLinker() {
+    return sourceLinker(this.listSources().map(source => source.name));
+  }
+
+  applyWikiChanges({ changes, logSummary } = {}, { checkSources = false } = {}) {
     if (!Array.isArray(changes) || !changes.length || changes.length > 20) throw new WikiToolError('Provide between one and twenty wiki changes.', 'invalid-changes');
     if (typeof logSummary !== 'string' || !logSummary.trim() || logSummary.length > 1000) {
       throw new WikiToolError('Provide a concise operation summary.', 'invalid-log-summary');
     }
     const names = new Set();
+    const sources = new Set(this.listSources().map(source => source.name));
+    const linkSources = sourceLinker(sources);
     const prepared = changes.map(change => {
       const name = String(change?.name || '').replace(/\.md$/i, '');
       if (!validPageName(name) || name === 'log') throw new WikiToolError('Changes may target normal pages or index.md, but never log.md.', 'invalid-page-name');
       if (names.has(name)) throw new WikiToolError('Each wiki page can be changed only once per operation.', 'duplicate-page');
       names.add(name);
       if (typeof change.content !== 'string' || change.content.length > 1024 * 1024) throw new WikiToolError('Invalid wiki page content.', 'invalid-content');
-      return { name, content: change.content, filePath: this.wikiPath(name) };
+      const content = linkSources(change.content);
+      if (content.length > 1024 * 1024) throw new WikiToolError('Page too large after linking sources.', 'invalid-content');
+      return { name, content, filePath: this.wikiPath(name) };
     });
     if (prepared.some(change => change.name !== 'index') && !names.has('index')) {
       throw new WikiToolError('Include the corresponding index.md update with page changes.', 'index-update-required');
@@ -281,6 +290,13 @@ class WikiTools {
     const originals = new Map([...prepared.map(change => change.filePath), logPath].map(filePath => [
       filePath, this.fs.existsSync(filePath) ? this.fs.readFileSync(filePath) : null,
     ]));
+    if (checkSources) {
+      for (const change of prepared) {
+        if (!validSourceList(change.content, originals.get(change.filePath)?.toString('utf8') || '', sources)) {
+          throw new WikiToolError('No changes saved. Use list_sources to verify each source and copy its clickable link into the Sources field on ' + change.name + '. Mark unavailable evidence as needing verification.', 'invalid-source-links');
+        }
+      }
+    }
     try {
       for (const change of prepared) {
         const temporary = `${change.filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -289,7 +305,7 @@ class WikiTools {
       }
       const logPrefix = this.fs.existsSync(logPath) ? this.fs.readFileSync(logPath, 'utf8').replace(/\s*$/, '\n') : '# Wiki log\n';
       const date = new Date().toISOString().slice(0, 10);
-      this.fs.writeFileSync(logPath, `${logPrefix}- ${date}: ${logSummary.trim()}\n`, 'utf8');
+      this.fs.writeFileSync(logPath, `${logPrefix}- ${date}: ${linkSources(logSummary.trim())}\n`, 'utf8');
     } catch (error) {
       for (const [filePath, original] of originals) {
         try {
@@ -309,7 +325,7 @@ class WikiTools {
       case 'search_wiki': return this.searchWiki(args);
       case 'list_sources': return { sources: this.listSources() };
       case 'read_source': return this.readSource(args);
-      case 'apply_wiki_changes': return this.applyWikiChanges(args);
+      case 'apply_wiki_changes': return this.applyWikiChanges(args, { checkSources: true });
       default: throw new WikiToolError('Unknown tool request.', 'unknown-tool');
     }
   }

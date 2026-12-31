@@ -3167,6 +3167,10 @@ function connectDirectAgentWS() {
     if (message.type === 'source-job') { notifySourceJob(message.job); return; }
     if (message.threadId && message.threadId !== state.activeThreadId) return;
     if (message.type === 'chunk') handleAiChunk(message.text);
+    if (message.type === 'linked-reply' && aiTarget) {
+      aiTarget.buffer = '';
+      handleAiChunk(message.text);
+    }
     if (message.type === 'tool-status') handleToolStatus(message);
     if (message.type === 'error') handleAiError(message);
     if (message.type === 'thread-updated') void refreshThreads();
