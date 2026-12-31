@@ -45,21 +45,47 @@ function language(node) {
   return aliases.get(tag) ?? tag;
 }
 
+// Keep titles in the fence info string, outside the executable code.
+const titleField = /\s+title=("(?:[^"\\]|\\.)*")(?=\s|$)/;
+
+export function codeTitle(params) {
+  const field = params.match(titleField);
+  if (!field) return '';
+  try { return JSON.parse(field[1]); }
+  catch { return field[1].slice(1, -1); }
+}
+
+export function withCodeTitle(params, title) {
+  const rest = params.replace(titleField, '').trim();
+  if (!title) return rest;
+  // Backticks in the info string would invalidate a Markdown fence.
+  return (rest || 'text') + ' title=' + JSON.stringify(title).replaceAll('`', '\\u0060');
+}
+
 export function codeBlockView(node, view, getPos) {
   const dom = document.createElement('div');
   dom.className = 'wiki-code';
+  const header = document.createElement('div');
+  header.className = 'wiki-code-header';
+  header.contentEditable = 'false';
+  const title = document.createElement('input');
+  title.placeholder = 'Add title';
+  title.setAttribute('aria-label', 'Code block title');
+  title.spellcheck = false;
   const select = document.createElement('select');
-  select.contentEditable = 'false';
   select.setAttribute('aria-label', 'Code language');
   for (const [id, name] of languages) select.add(new Option(name, id));
   const pre = document.createElement('pre');
   const contentDOM = document.createElement('code');
   contentDOM.spellcheck = false;
   pre.append(contentDOM);
-  dom.append(select, pre);
+  header.append(title, select);
+  dom.append(header, pre);
   function update(next) {
     if (next.type !== node.type) return false;
     node = next;
+    const name = codeTitle(node.attrs.params);
+    if (title.value !== name) title.value = name;
     const id = language(node);
     if (select.value !== id) {
       if (select.length > languages.size) select.remove(languages.size);
@@ -69,6 +95,17 @@ export function codeBlockView(node, view, getPos) {
     return true;
   }
   update(node);
+  title.oninput = () => {
+    const params = withCodeTitle(node.attrs.params, title.value);
+    view.dispatch(view.state.tr.setNodeAttribute(getPos(), 'params', params));
+  };
+  title.onkeydown = event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    const tr = view.state.tr;
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, getPos() + 1)));
+    view.focus();
+  };
   select.onchange = () => {
     const pos = getPos();
     const suffix = node.attrs.params.trim().replace(/^\S+/, '');
@@ -82,8 +119,8 @@ export function codeBlockView(node, view, getPos) {
   };
   return {
     dom, contentDOM, update,
-    stopEvent: event => select.contains(event.target),
-    ignoreMutation: mutation => select.contains(mutation.target),
+    stopEvent: event => header.contains(event.target),
+    ignoreMutation: mutation => header.contains(mutation.target),
   };
 }
 

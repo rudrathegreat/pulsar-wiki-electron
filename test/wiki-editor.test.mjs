@@ -1,10 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { codeHighlighting } from '../editor/code-block.mjs';
+import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, insertInlineCode, exitMathBlock,
   startInlineMath, finishInlineMath } from '../editor/markdown.mjs';
+
+test('code titles survive Markdown round trips and preserve fence options', () => {
+  const name = 'Plot "pulse" `profile` \\ 1';
+  for (const params of ['', 'py linenos']) {
+    const { doc, write } = readPage('~~~' + params + '\nprint(42)\n~~~');
+    const tr = EditorState.create({ doc }).tr;
+    tr.setNodeAttribute(0, 'params', withCodeTitle(params, name));
+    const block = readPage(write(tr.doc)).doc.firstChild;
+    assert.equal(block.textContent, 'print(42)');
+    assert.equal(codeTitle(block.attrs.params), name);
+    const renamed = withCodeTitle(block.attrs.params, 'demo.py');
+    assert.equal(codeTitle(renamed), 'demo.py');
+    assert.equal(withCodeTitle(renamed, ''), params || 'text');
+  }
+});
 
 test('code colours follow edits and language changes without altering Markdown', () => {
   const { doc, write } = readPage('~~~py\n\n~~~');

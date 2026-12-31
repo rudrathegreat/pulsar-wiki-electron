@@ -174,6 +174,6 @@ The [wiki editor](../editor/markdown.mjs) and [reading interface](../public/read
 
 PulsarWiki [links saved source filenames](../agent/source-links.js) in completed AI replies and wiki updates. The [wiki tool](../agent/wiki-tools.js) checks new or changed Sources fields and asks the AI to correct unresolved citations before saving.
 
-In a [code block](../editor/code-block.mjs), choose a language from the menu at the top right to highlight syntax as you type. Choose **Plain text** to turn off highlighting.
+In a [code block](../editor/code-block.mjs), click **Add title** beside the language menu. The caret shows where you can type in the [title tab](../editor/code-block.css). Press Enter to move into the code. Choose a language from the menu to highlight syntax as you type, or choose **Plain text** to turn off highlighting.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to select a language and turn syntax highlighting on or off.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to title a code block and select a language for highlighting.

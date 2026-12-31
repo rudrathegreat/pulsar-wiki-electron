@@ -587,4 +587,18 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Code blocks | Added a [language menu and live syntax highlighting](../editor/code-block.mjs) with [colours for light and dark themes](../editor/code-block.css). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the new code block controls and syntax highlighting.
+| 2026-12-31 | Code block titles | Added [editable titles](../editor/code-block.mjs) that save with Markdown and [styled the title as a tab](../editor/code-block.css) beside a separate language menu. |
+
+| 2026-12-31 | Code block appearance | Removed the borders and rounded the [title tab’s join with the code area](../editor/code-block.css). |
+
+| 2026-12-31 | Code block titles | Widened the [title tab](../editor/code-block.css) and switched its text to the default sans-serif font. |
+
+| 2026-12-31 | Code block controls | Restored the [compact monospace title tab](../editor/code-block.css) and reduced the language selector’s corner radius to 4px. |
+
+| 2026-12-31 | Code block titles | Expanded the [title tab](../editor/code-block.css) to fill the space beside the language menu and switched to the default sans-serif font. |
+
+| 2026-12-31 | Code block spacing | Set the [language selector](../editor/code-block.css) corner radius and the gap beside the title to 8px each. |
+
+| 2026-12-31 | Code block titles | Removed the [title tab’s focus highlight](../editor/code-block.css). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the title focus highlight.
