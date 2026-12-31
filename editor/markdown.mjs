@@ -65,7 +65,7 @@ export const schema = new Schema({
       table_cell: cellSpec('td'),
       formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
       inline_draft: {
-        attrs: { kind: {}, params: { default: '' } },
+        attrs: { kind: {}, params: { default: '' }, original: { default: null } },
         group: 'inline', inline: true, content: 'text*', marks: '', code: true,
         toDOM: node => ['span', { class: 'wiki-inline-draft', 'data-kind': node.attrs.kind, spellcheck: 'false' }, 0],
       },
@@ -237,8 +237,13 @@ function contentEnd(doc) {
 function inlineContent(node) {
   const value = node.textContent;
   if (!value.trim()) return null;
-  if (node.attrs.kind === 'inline_code') return schema.text(value, [schema.marks.code.create({ params: node.attrs.params })]);
-  return schema.nodes.formula.create({ source: '$' + value.trim() + '$' });
+  if (node.attrs.kind === 'inline_code') {
+    const code = schema.marks.code.create({ params: node.attrs.params });
+    return schema.text(value, code.addToSet(node.marks));
+  }
+  const source = node.attrs.original?.attrs.source.startsWith('\\(')
+    ? '\\(' + value + '\\)' : '$' + value.trim() + '$';
+  return schema.nodes.formula.create({ source }, null, node.marks);
 }
 
 export function startInlineDraft(tr, queryLength, kind) {
@@ -254,9 +259,52 @@ export function exitInlineAtEnd(state, dispatch) {
   return true;
 }
 
+export function enterInlineAtStart(state, dispatch) {
+  const cursor = state.selection.$cursor;
+  if (!cursor || cursor.textOffset || !cursor.nodeAfter) return false;
+  return reopenInline(state, dispatch, cursor.pos + cursor.nodeAfter.nodeSize, 0);
+}
+
+export function exitInlineAtStart(state, dispatch) {
+  const cursor = state.selection.$cursor;
+  if (cursor?.parent.type !== schema.nodes.inline_draft || cursor.parentOffset) return false;
+  if (dispatch) {
+    const tr = finishInlineDraft(state.tr);
+    dispatch(tr.setSelection(TextSelection.create(tr.doc, cursor.before())).scrollIntoView());
+  }
+  return true;
+}
+
+export function reopenInline(state, dispatch, pos = state.selection.$cursor?.pos, offset) {
+  if (pos == null) return false;
+  const $end = state.doc.resolve(pos);
+  const node = $end.nodeBefore;
+  if (!node || $end.textOffset) return false;
+  const code = node.isText && schema.marks.code.isInSet(node.marks);
+  let value;
+  if (code) value = node.text;
+  else if (node.type === schema.nodes.formula) {
+    const { source } = node.attrs;
+    if (source.startsWith('\\(')) value = source.slice(2, -2);
+    else if (source.startsWith('$') && !source.startsWith('$$')) value = source.slice(1, -1);
+  }
+  if (!value) return false;
+  if (dispatch) {
+    const start = pos - node.nodeSize;
+    const draft = schema.nodes.inline_draft.create({
+      kind: code ? 'inline_code' : 'inline_math',
+      params: code ? code.attrs.params : '',
+      original: node.toJSON(),
+    }, schema.text(value), code ? code.removeFromSet(node.marks) : node.marks);
+    const tr = state.tr.replaceWith(start, pos, draft);
+    dispatch(tr.setSelection(TextSelection.create(tr.doc, start + 1 + (offset ?? value.length))).scrollIntoView());
+  }
+  return true;
+}
+
 export function finishInlineDraft(tr, start = tr.selection.$from.before(), cancel = false) {
   const node = tr.doc.nodeAt(start);
-  const content = cancel ? null : inlineContent(node);
+  const content = cancel ? (node.attrs.original && schema.nodeFromJSON(node.attrs.original)) : inlineContent(node);
   const end = start + node.nodeSize;
   const inside = tr.selection.from > start && tr.selection.to < end;
   if (!content) return tr.delete(start, end);

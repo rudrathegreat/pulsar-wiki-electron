@@ -5,7 +5,8 @@ import { splitBlock } from 'prosemirror-commands';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, exitMathBlock,
-  startInlineDraft, finishInlineDraft, exitInlineAtEnd } from '../editor/markdown.mjs';
+  startInlineDraft, finishInlineDraft, exitInlineAtEnd, enterInlineAtStart, exitInlineAtStart,
+  reopenInline } from '../editor/markdown.mjs';
 
 test('code titles survive Markdown round trips and preserve fence options', () => {
   const name = 'Plot "pulse" `profile` \\ 1';
@@ -96,6 +97,54 @@ for (const [type, query, value, expected] of [
     assert.equal(write(tr.doc), 'See text here');
   });
 }
+
+for (const [original, updated] of [
+  ['`x`<!--pw-lang:python-->', '`x2`<!--pw-lang:python-->'],
+  ['$x$', '$x2$'],
+  ['\\(x\\)', '\\(x2\\)'],
+]) {
+  test('Left Arrow reopens ' + original + ' for editing or cancellation', () => {
+    const { doc, write } = edit('See ' + original + ' here');
+    let state = EditorState.create({ doc, selection: TextSelection.create(doc, 6) });
+    const dispatch = tr => { state = state.apply(tr); };
+    assert.equal(reopenInline(state, dispatch), true);
+    assert.equal(state.selection.$cursor.parentOffset, 1);
+    dispatch(state.tr.insertText('2'));
+    dispatch(finishInlineDraft(state.tr, state.selection.$from.before(), true));
+    assert.ok(state.doc.eq(doc));
+    assert.equal(reopenInline(state, dispatch), true);
+    assert.equal(exitInlineAtEnd(state, dispatch), true);
+    assert.equal(reopenInline(state, dispatch), true);
+    dispatch(state.tr.insertText('2'));
+    assert.equal(exitInlineAtEnd(state, dispatch), true);
+    dispatch(state.tr.insertText('!'));
+    assert.equal(write(state.doc), 'See ' + updated + '! here');
+    assert.equal(reopenInline(state, dispatch), false);
+    state.doc.check();
+  });
+}
+
+for (const entry of ['`abc`', '$abc$']) {
+  test('the left edge of ' + entry + ' separates inline editing from plain text', () => {
+    const { doc, write } = edit('See ' + entry);
+    let state = EditorState.create({ doc, selection: TextSelection.create(doc, 5) });
+    const dispatch = tr => { state = state.apply(tr); };
+    assert.equal(enterInlineAtStart(state, dispatch), true);
+    assert.equal(state.selection.$cursor.parentOffset, 0);
+    dispatch(state.tr.insertText('x'));
+    dispatch(state.tr.setSelection(TextSelection.create(state.doc, 6)));
+    assert.equal(exitInlineAtStart(state, dispatch), true);
+    dispatch(state.tr.insertText('plain '));
+    assert.equal(write(state.doc), 'See plain ' + entry.replace('abc', 'xabc'));
+  });
+}
+
+test('Left Arrow leaves normal navigation inside code and after wiki links alone', () => {
+  for (const source of ['`abc`', '[[page]]', 'abc']) {
+    const { doc } = edit(source);
+    assert.equal(reopenInline(EditorState.create({ doc, selection: TextSelection.create(doc, 2) })), false);
+  }
+});
 
 test('inline commands replace only the query and leave the cursor in ordinary text', () => {
   function insertInline(tr, length, type, value) {

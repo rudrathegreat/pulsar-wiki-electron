@@ -946,6 +946,13 @@ body {
 }
 /* Keep Chromium's caret inside the empty span without adding text to Markdown. */
 .wiki-inline .wiki-inline-draft:empty::before { content: "\200b"; }
+.wiki-inline .wiki-caret-boundary {
+  display: inline-block;
+  width: 3px;
+  height: 1em;
+  vertical-align: text-bottom;
+}
+.wiki-inline-draft .wiki-caret-boundary { width: 0; }
 .wiki-inline .wiki-inline-draft {
   display: inline-block;
   min-width: 1ch;

@@ -192,4 +192,8 @@ Inline code and regular code blocks share the same [syntax colours](../editor/co
 
 The [language selector](../editor/inline-language.mjs) stays centred beneath the snippet when you switch languages. Inline code has [2px of vertical padding and 7px on each side](../public/style.css).
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes how the inline code selector adjusts when the language changes.
+With the caret immediately after inline math or code, press **Left Arrow** to [resume editing](../editor/markdown.mjs) at the end of the entry. You can also [click the equation or the end of the code](../editor/wiki-editor.js). Press **Escape** to undo changes made since reopening the entry.
+
+Use the [arrow keys](../editor/wiki-editor.js) to move across either edge of inline math or code. A [small gap](../public/style.css) separates the caret from the box when typing adds ordinary text.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes caret spacing after removal of the inline editing outline.

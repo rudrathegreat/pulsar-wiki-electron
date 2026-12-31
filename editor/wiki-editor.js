@@ -6,7 +6,8 @@ import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-li
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
 import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, exitMathBlock,
-  startInlineDraft, finishInlineDraft, exitInlineAtEnd } from './markdown.mjs';
+  startInlineDraft, finishInlineDraft, exitInlineAtEnd, enterInlineAtStart, exitInlineAtStart,
+  reopenInline } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
@@ -134,6 +135,13 @@ const rules = inputRules({ rules: [
     state.tr.replaceWith(from, to, n.formula.create({ source: match[0] }))),
 ] });
 
+function caretBoundary() {
+  const gap = document.createElement('span');
+  gap.className = 'wiki-caret-boundary';
+  gap.setAttribute('aria-hidden', 'true');
+  return gap;
+}
+
 function decorations(state) {
   const { $from } = state.selection;
   if (!$from.depth) return null;
@@ -150,7 +158,16 @@ function decorations(state) {
   const attrs = isCell(active) || active.type === n.source_block || active.type === n.math_block ? { class: 'editing' }
     : active.isTextblock && !active.content.size && !active.type.spec.code
       ? { 'data-hint': active.type === n.heading ? 'Heading ' + active.attrs.level : "Type '/' for commands" } : null;
-  return attrs && DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), attrs)]);
+  const spans = attrs ? [Decoration.node($from.before(), $from.after(), attrs)] : [];
+  if (state.selection.$cursor && !$from.textOffset) {
+    // Give Chromium a caret position beyond the padding, outside the code mark.
+    const boxed = node => node && (schema.marks.code.isInSet(node.marks) ||
+      (node.type === n.formula && !node.attrs.source.startsWith('[[')));
+    const side = active.type === n.inline_draft && !$from.parentOffset ? -1
+      : boxed($from.nodeBefore) ? -1 : boxed($from.nodeAfter) ? 1 : 0;
+    if (side) spans.push(Decoration.widget($from.pos, caretBoundary, { side, marks: [] }));
+  }
+  return spans.length ? DecorationSet.create(state.doc, spans) : null;
 }
 
 window.WikiEditor = function mount(root, source, { change, save, pages }) {
@@ -252,7 +269,8 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em),
         'Mod-Shift-s': toggleMark(schema.marks.strike),
         'Mod-Enter': exitCode, Backspace: undoInputRule,
-        ArrowRight: exitInlineAtEnd,
+        ArrowRight: chainCommands(exitInlineAtEnd, enterInlineAtStart),
+        ArrowLeft: chainCommands(exitInlineAtStart, (state, dispatch) => reopenInline(state, dispatch)),
         Enter: chainCommands(moveCell(1), (state, dispatch) => {
           const { $from } = state.selection;
           if ($from.depth < 2 || $from.node(-1).type !== n.list_item) return false;
@@ -298,6 +316,17 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         else typesetMath(dom);
         return { dom };
       },
+    },
+    handleClickOn(view, pos, node, nodePos, event) {
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
+      if (node.type === n.formula) return reopenInline(view.state, view.dispatch, nodePos + node.nodeSize);
+      const code = event.target.closest('code[data-language]');
+      if (code) {
+        const start = view.posAtDOM(code, 0);
+        const end = view.posAtDOM(code, code.childNodes.length);
+        return reopenInline(view.state, view.dispatch, end, Math.max(0, Math.min(pos, end) - start));
+      }
+      return false;
     },
     handleKeyDown(view, event) {
       const { $from } = view.state.selection;

@@ -635,4 +635,10 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Inline code | The [language selector](../editor/inline-language.mjs) recentres when the [popup width](../editor/code-block.css) changes. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the fix for inline language selector positioning.
+| 2026-12-31 | Inline editing | Added [Left Arrow and click controls](../editor/wiki-editor.js) to [reopen inline math and code](../editor/markdown.mjs). Added [tests](../test/wiki-editor.test.mjs) for editing, cancellation and navigation. |
+
+| 2026-12-31 | Inline editing | Added an [editing outline](../public/style.css) and [caret spacing](../editor/wiki-editor.js) at inline boundaries. Tested [arrow navigation](../test/wiki-editor.test.mjs) and typing in Chrome. |
+
+| 2026-12-31 | Inline editing | Removed the [editing outline](../public/style.css) from inline math and code while keeping caret spacing. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records removal of the inline editing outline.
