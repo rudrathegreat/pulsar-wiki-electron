@@ -585,4 +585,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Source citations | Updated [AI guidance](../GEMINI.md) and added [automatic source links](../agent/source-links.js) to replies and wiki writes. The [wiki tool](../agent/wiki-tools.js) checks changed Sources fields before saving. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the source linking and validation changes.
+| 2026-12-31 | Code blocks | Added a [language menu and live syntax highlighting](../editor/code-block.mjs) with [colours for light and dark themes](../editor/code-block.css). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the new code block controls and syntax highlighting.

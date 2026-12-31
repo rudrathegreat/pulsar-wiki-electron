@@ -1,9 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
+import { codeHighlighting } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, insertInlineCode, exitMathBlock,
   startInlineMath, finishInlineMath } from '../editor/markdown.mjs';
+
+test('code colours follow edits and language changes without altering Markdown', () => {
+  const { doc, write } = readPage('~~~py\n\n~~~');
+  let state = EditorState.create({ doc, plugins: [codeHighlighting] });
+  const tokens = () => codeHighlighting.getState(state).find().map(span =>
+    [span.type.attrs.class, state.doc.textBetween(span.from, span.to)]);
+  state = state.apply(state.tr.insertText('def hello(): return "🌠"', 1));
+  assert.deepEqual(tokens().filter(([type]) => type === 'syntax-keyword'),
+    [['syntax-keyword', 'def'], ['syntax-keyword', 'return']]);
+  state = state.apply(state.tr.insertText(' # note', state.doc.firstChild.nodeSize - 1));
+  assert.deepEqual(tokens().at(-1), ['syntax-comment', '# note']);
+  state = state.apply(state.tr.setNodeAttribute(0, 'params', 'js'));
+  assert.ok(!tokens().some(([, text]) => text === 'def'));
+  assert.equal(write(state.doc), '```js\ndef hello(): return "🌠" # note\n```');
+  for (const tag of ['', 'unknown']) {
+    state = state.apply(state.tr.setNodeAttribute(0, 'params', tag));
+    assert.deepEqual(tokens(), []);
+  }
+});
 
 test('inline math is typed directly in the paragraph and can be cancelled', () => {
   const { tr, write } = edit('See /imath here');

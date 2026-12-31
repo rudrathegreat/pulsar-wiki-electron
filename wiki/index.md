@@ -174,4 +174,6 @@ The [wiki editor](../editor/markdown.mjs) and [reading interface](../public/read
 
 PulsarWiki [links saved source filenames](../agent/source-links.js) in completed AI replies and wiki updates. The [wiki tool](../agent/wiki-tools.js) checks new or changed Sources fields and asks the AI to correct unresolved citations before saving.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains automatic source linking and citation checks.
+In a [code block](../editor/code-block.mjs), choose a language from the menu at the top right to highlight syntax as you type. Choose **Plain text** to turn off highlighting.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to select a language and turn syntax highlighting on or off.

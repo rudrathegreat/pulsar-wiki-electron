@@ -9,6 +9,8 @@ import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, 
   startInlineMath, finishInlineMath } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
+import { codeBlockView, codeHighlighting } from './code-block.mjs';
+import './code-block.css';
 
 const n = schema.nodes;
 // The first search alias is also the displayed slash shortcut.
@@ -123,7 +125,7 @@ function sourceBlock(node, view, getPos) {
 
 const rules = inputRules({ rules: [
   textblockTypeInputRule(/^(#{1,6})\s$/, n.heading, m => ({ level: m[1].length })),
-  textblockTypeInputRule(/^~~~\s$/, n.code_block),
+  textblockTypeInputRule(/^(?:~~~|```)([\w+#-]*)\s$/, n.code_block, m => ({ params: m[1] })),
   wrappingInputRule(/^>\s$/, n.blockquote),
   wrappingInputRule(/^[-*+]\s$/, n.bullet_list, { tight: true }),
   wrappingInputRule(/^1\.\s$/, n.ordered_list, { tight: true }),
@@ -287,7 +289,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
     state: EditorState.create({ doc, plugins: [
-      history(), rules,
+      history(), rules, codeHighlighting,
       keymap({
         'Mod-s': () => { save(); return true; },
         'Mod-z': undo, 'Mod-y': redo, 'Mod-Shift-z': redo,
@@ -329,6 +331,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       }),
     ] }),
     nodeViews: {
+      code_block: codeBlockView,
       table: tableView,
       list_item: listItem, source_block: sourceBlock, math_block: sourceBlock,
       formula(node) {
