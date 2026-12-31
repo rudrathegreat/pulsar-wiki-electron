@@ -106,12 +106,16 @@ function mount(view) {
     ['keydown', keydown],
   ];
   for (const [name, fn] of events) view.dom.addEventListener(name, fn, true);
+  // The browser can update the selected label after the change handler runs.
+  const popupResize = new ResizeObserver(position);
+  popupResize.observe(popup);
   window.addEventListener('scroll', position, true);
   window.addEventListener('resize', position);
   return {
     update: refresh,
     destroy() {
       clearTimeout(timer);
+      popupResize.disconnect();
       for (const [name, fn] of events) view.dom.removeEventListener(name, fn, true);
       window.removeEventListener('scroll', position, true);
       window.removeEventListener('resize', position);

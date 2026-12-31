@@ -190,6 +190,6 @@ The [selector spacing](../editor/code-block.css) leaves 3px between the icon and
 
 Inline code and regular code blocks share the same [syntax colours](../editor/code-block.css) in light and dark modes.
 
-The [language selector](../editor/inline-language.mjs) centres beneath the snippet. Inline code has [2px of vertical padding and 7px on each side](../public/style.css).
+The [language selector](../editor/inline-language.mjs) stays centred beneath the snippet when you switch languages. Inline code has [2px of vertical padding and 7px on each side](../public/style.css).
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to continue typing after inline math or code using the editor shortcuts.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes how the inline code selector adjusts when the language changes.

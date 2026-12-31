@@ -14,6 +14,7 @@
 .wiki-inline-language[hidden] { display: none; }
 .wiki-inline-language {
   position: fixed;
+  width: max-content;
   z-index: 149;
 }
 .wiki-code-header.wiki-inline-language select { max-width: none; }
