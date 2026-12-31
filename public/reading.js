@@ -257,7 +257,8 @@
     const allowed = new Set(['P', 'BR', 'HR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'STRONG', 'EM', 'DEL', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'PRE', 'CODE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'A', 'DIV']);
     for (const node of [...template.content.querySelectorAll('*')]) {
       if (!allowed.has(node.tagName) || (node.tagName === 'DIV' && !node.classList.contains('md-table-wrap'))) { node.replaceWith(document.createTextNode(node.textContent)); continue; }
-      const href = node.tagName === 'A' ? node.getAttribute('href') || '' : '';
+      const destination = node.tagName === 'A' ? node.getAttribute('href') || '' : '';
+      const href = destination && (window.WikiEditor?.sourceFileHref?.(destination) || destination);
       const wiki = node.tagName === 'A' && node.classList.contains('wiki-link') ? node.getAttribute('data-page') : '';
       const tableWrap = node.tagName === 'DIV' && node.classList.contains('md-table-wrap');
       const align = ['TH', 'TD'].includes(node.tagName) ? node.getAttribute('align') : '';

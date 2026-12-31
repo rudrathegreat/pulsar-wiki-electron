@@ -5,7 +5,7 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax, selectAppendParagraph, insertInlineCode, exitMathBlock,
+import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, insertInlineCode, exitMathBlock,
   startInlineMath, finishInlineMath } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
@@ -415,3 +415,4 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     },
   };
 };
+window.WikiEditor.sourceFileHref = sourceFileHref;

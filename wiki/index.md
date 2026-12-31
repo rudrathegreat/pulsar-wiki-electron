@@ -170,4 +170,6 @@ While you edit a [math block](../public/style.css), it uses the same background 
 
 After a timeout, [saved chats](../agent/thread-store.js) retain your prompt, any partial reply and the timeout notice. The AI receives only completed exchanges as context for later requests.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes chat timeouts, cancellation, error messages and saved conversation history.
+The [wiki editor](../editor/markdown.mjs) and [reading interface](../public/reading.js) open relative citations such as `../raw/paper.pdf` in the workspace reader. The saved Markdown keeps its original destination.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how relative source citations open in the reader.

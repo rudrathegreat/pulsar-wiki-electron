@@ -5,6 +5,38 @@ import { schema as basic, MarkdownParser, MarkdownSerializer, defaultMarkdownPar
 
 const nodes = basic.spec.nodes;
 const marks = basic.spec.marks;
+
+// Source files are flat in each workspace. Never resolve relative paths
+// against the browser location or allow a decoded directory separator.
+export function sourceFileHref(href) {
+  const match = /^(?:\.\.?\/|\/)?raw\/([^/?#]+)(?:[?#]page=(\d+))?$/i.exec(href);
+  if (!match) return null;
+  try {
+    const name = decodeURIComponent(match[1]);
+    if (/[/\\\u0000-\u001f]/.test(name) || name === '.' || name === '..') return null;
+    return '/#file/' + encodeURIComponent(name) + (match[2] ? '?page=' + match[2] : '');
+  } catch { return null; }
+}
+
+// Resolve wiki destinations for display only. Keep the mark's Markdown href
+// intact so editing nearby text does not rewrite the author's links.
+function linkAttributes(href) {
+  const file = sourceFileHref(href);
+  if (file) return { href: file };
+  const route = /^(?:WIKILINK:|\/?#wiki\/|\/wiki\/|(?:\.\.?\/)?wiki\/)([^/?#]+)$/i.exec(href);
+  const relative = /^(?:\.\/)?([^/?#]+\.md)$/i.exec(href);
+  if (route || relative) {
+    try {
+      const page = decodeURIComponent((route || relative)[1]).replace(/\.md$/i, '')
+        .trim().toLowerCase().replace(/\s+/g, '-');
+      if (/^[a-z0-9]+(?:[-+][a-z0-9]+)*$/.test(page)) {
+        return { href: '/wiki/' + encodeURIComponent(page), class: 'wiki-link', 'data-page': page };
+      }
+    } catch { return { href: null }; }
+  }
+  return { href: /^(?:https?:\/\/|\/(?!\/))/i.test(href) ? href : null };
+}
+
 function cellSpec(tag) {
   return {
     content: 'inline*', isolating: true,
@@ -46,7 +78,7 @@ export const schema = new Schema({
   marks: marks.update('link', {
     ...marks.get('link'),
     toDOM({ attrs: { href, title } }) {
-      return ['a', { href: /^(?:https?:\/\/|\/(?!\/))/i.test(href) ? href : null, title, rel: 'noopener noreferrer' }, 0];
+      return ['a', { ...linkAttributes(href), title, rel: 'noopener noreferrer' }, 0];
     },
   }).append({ strike: { parseDOM: [{ tag: 'del' }, { tag: 's' }], toDOM: () => ['del', 0] } }),
 });

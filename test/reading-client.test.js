@@ -207,6 +207,22 @@ test('reading library is removed and its old route opens Files', async () => {
   assert.deepEqual(urls, ['/#files']);
 });
 
+test('a relative PDF citation opens in the workspace reader', async () => {
+  const { readPage } = await import('../editor/markdown.mjs');
+  const { doc } = readPage('[2612.24397.pdf](../raw/2612.24397.pdf)');
+  const mark = doc.firstChild.firstChild.marks[0];
+  const { href } = mark.type.spec.toDOM(mark)[1];
+  assert.equal(href, '/#file/2612.24397.pdf');
+  const c = client();
+  const opened = [];
+  c.context.api = { getRawList: async () => [{ name: '2612.24397.pdf', ext: 'pdf' }] };
+  c.context.openRawFile = async name => opened.push(name);
+  c.context.history = { pushState() {} };
+  const link = { href: 'http://localhost' + href };
+  await c.document.listeners.click({ target: { closest: () => link }, button: 0, preventDefault() {} });
+  assert.deepEqual(opened, ['2612.24397.pdf']);
+});
+
 test('clicking a wiki source link opens the named file in the reading workspace', async () => {
   const c = client();
   const opened = []; const urls = [];

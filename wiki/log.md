@@ -581,4 +581,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Chat | Preserved prompts, partial replies and timeout notices in [saved chats](../agent/thread-store.js). Prevented [reopening the active chat](../public/app.js) from clearing a live reply. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the timeout, cancellation, error display and chat history changes.
+| 2026-12-31 | Wiki links | Made relative source citations clickable in the [wiki editor](../editor/markdown.mjs) and [Markdown previews](../public/reading.js). Added support for relative wiki page links in the editor. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the changes to source citation and wiki link rendering.

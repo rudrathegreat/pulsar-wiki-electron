@@ -66,6 +66,30 @@ test('editing a heading preserves mixed line endings, citations, code, tables an
   assert.equal(write(tr.insertText('New ', 1).doc), '# New Title' + rest);
 });
 
+test('relative citations and wiki destinations render as app links without rewriting Markdown', () => {
+  for (const [destination, expected] of [
+    ['../raw/2612.24397.pdf', '/#file/2612.24397.pdf'],
+    ['../raw/My%20paper%23A.pdf#page=4', '/#file/My%20paper%23A.pdf?page=4'],
+    ['raw/data.txt', '/#file/data.txt'],
+    ['/#file/paper.pdf?page=3', '/#file/paper.pdf?page=3'],
+    ['vela-pulsar.md', '/wiki/vela-pulsar'],
+    ['WIKILINK:psr-j0740+6620', '/wiki/psr-j0740%2B6620'],
+    ['../wiki/vela-pulsar.md', '/wiki/vela-pulsar'],
+    ['https://example.org/paper.pdf', 'https://example.org/paper.pdf'],
+    ['../raw/../private', null],
+    ['../raw/..%2Fprivate', null],
+    ['../raw/..%5Cprivate', null],
+    ['../raw/%FF', null],
+    ['//example.org', null],
+  ]) {
+    const source = 'See [2612.24397.pdf](' + destination + ')';
+    const { doc, tr, write } = edit(source);
+    const mark = doc.firstChild.lastChild.marks[0];
+    assert.equal(mark.type.spec.toDOM(mark)[1].href, expected, destination);
+    assert.equal(write(tr.insertText('Also ', 1).doc), 'Also ' + source);
+  }
+});
+
 test('ordinary edits preserve inline math, wiki links, emphasis and line breaks', () => {
   const text = 'A [[psr-j0740+6620|star]] with $f^{-2}$ and **bold**\nsecond line';
   const { write, tr } = edit(text);
