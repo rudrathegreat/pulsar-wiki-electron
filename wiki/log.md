@@ -569,4 +569,12 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki editor | Replaced the [inline math popup](../editor/wiki-editor.js) with direct typing in the sentence and added [editing tests](../test/wiki-editor.test.mjs). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the inline math popup and the editing tests.
+| 2026-12-31 | Wiki editor | Removed the border from [code blocks](../public/style.css) in light mode and set the background to `#eee`. |
+
+| 2026-12-31 | Wiki editor | Set the dark mode [code block background](../public/style.css) to `#1c1c1c`. |
+
+| 2026-12-31 | Wiki editor | Matched the [focused math block](../public/style.css) background and corner radius to code blocks. |
+
+| 2026-12-31 | Wiki editor | Removed the [code block border](../public/style.css) in dark mode. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the dark mode code block border.

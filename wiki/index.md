@@ -162,4 +162,8 @@ With [inline math](../editor/wiki-editor.js) (`/imath`), type LaTeX directly in 
 
 Press **Shift+Enter** to [render the equation](../editor/wiki-editor.js). With `/math`, the cursor moves to the next block. With `/imath`, you can continue typing text immediately after the equation on the same line.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to type and cancel an equation within a sentence.
+[Code blocks](../public/style.css) have no border in either theme. Their background is dark grey in dark mode and light grey in light mode.
+
+While you edit a [math block](../public/style.css), it uses the same background and rounded corners as a code block.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes borderless code blocks in both themes.

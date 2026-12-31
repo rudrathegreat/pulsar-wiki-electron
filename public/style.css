@@ -910,8 +910,6 @@ body {
   min-height: 1lh;
 }
 .wiki-inline .wiki-math > pre {
-  background: var(--surface-3);
-  border-radius: var(--radius-sm);
   border: 0;
   font: inherit;
 }
@@ -1189,6 +1187,12 @@ body {
   padding: 16px;
   overflow-x: auto;
   margin-bottom: 16px;
+}
+
+.md-body pre:has(> code),
+.wiki-inline:focus .wiki-math.editing > pre {
+  background: var(--surface);
+  border: none;
 }
 
 .md-body pre code {
