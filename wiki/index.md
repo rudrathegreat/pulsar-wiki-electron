@@ -156,7 +156,7 @@ In dark mode, table headers are transparent. The [rounded highlight](../public/s
 
 [Tables](../public/style.css) span the full text width. The **+ Column** button sits in the right margin.
 
-Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for **Code block** (`/code`) or **Math block** (`/math`). Within a sentence, type `/icode` for **Inline code** or `/imath` for **Inline math** after a space. Press Enter, type the code or LaTeX without delimiters, then press Enter to insert it.
+Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for **Code block** (`/code`) or **Math block** (`/math`). Within a sentence, type `/icode` for **Inline code** or `/imath` for **Inline math** after a space. Press Enter and type the code or LaTeX without delimiters. At the end, press **Right Arrow** or **Enter** to [finish the inline entry](../editor/markdown.mjs). Keep typing in plain text or press **Enter** to start a new paragraph.
 
 Both [inline commands](../editor/wiki-editor.js) let you type directly in the highlighted part of the sentence. Inline code uses the [same font and spacing as code blocks](../public/style.css) from the first character. Moving the cursor outside the highlight also finishes the entry. Press **Escape** to cancel. Use `/math` for a centered equation on its own line.
 
@@ -192,4 +192,4 @@ Inline code and regular code blocks share the same [syntax colours](../editor/co
 
 The [language selector](../editor/inline-language.mjs) centres beneath the snippet. Inline code has [2px of vertical padding and 7px on each side](../public/style.css).
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes inline code padding and the position of the language selector.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to continue typing after inline math or code using the editor shortcuts.

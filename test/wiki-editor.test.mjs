@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
+import { splitBlock } from 'prosemirror-commands';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, exitMathBlock,
-  startInlineDraft, finishInlineDraft } from '../editor/markdown.mjs';
+  startInlineDraft, finishInlineDraft, exitInlineAtEnd } from '../editor/markdown.mjs';
 
 test('code titles survive Markdown round trips and preserve fence options', () => {
   const name = 'Plot "pulse" `profile` \\ 1';
@@ -65,6 +66,24 @@ for (const [type, query, value, expected] of [
   ['inline_code', '/icode', 'a_b()', '`a_b()`'],
   ['inline_math', '/imath', 'a_i', '$a_i$'],
 ]) {
+  test(type + ' allows plain text and a new paragraph after Right Arrow', () => {
+    const { tr, write } = edit('');
+    startInlineDraft(tr, 0, type).insertText(value);
+    let state = EditorState.create({ doc: tr.doc, selection: tr.selection });
+    const dispatch = change => { state = state.apply(change); };
+    const middle = TextSelection.create(state.doc, state.selection.from - 1);
+    assert.equal(exitInlineAtEnd(state.apply(state.tr.setSelection(middle))), false);
+    assert.equal(exitInlineAtEnd(state, dispatch), true);
+    assert.equal(write(state.doc), expected);
+    assert.equal(state.selection.$from.parent.type, schema.nodes.paragraph);
+    assert.equal(splitBlock(state, change => {
+      assert.equal(write(change.insertText('Next paragraph').doc), expected + '\n\nNext paragraph');
+    }), true);
+    const reopened = edit(expected);
+    reopened.tr.setSelection(TextSelection.create(reopened.doc, reopened.doc.firstChild.nodeSize - 1));
+    assert.equal(reopened.write(reopened.tr.insertText(' continues').doc), expected + ' continues');
+  });
+
   test(type + ' is typed directly in the paragraph and can be cancelled', () => {
     const { tr, write } = edit('See ' + query + ' here');
     tr.setSelection(TextSelection.create(tr.doc, 11));

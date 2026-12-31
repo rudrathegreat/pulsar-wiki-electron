@@ -631,4 +631,6 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Inline code | Centred the [language selector](../editor/inline-language.mjs) and increased [padding](../public/style.css) during and after entry. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the selector position and inline code padding.
+| 2026-12-31 | Inline editing | Added [Right Arrow](../editor/wiki-editor.js) to finish inline math or code and kept [following text](../editor/markdown.mjs) outside code formatting. Added [paragraph tests](../test/wiki-editor.test.mjs). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the editor changes and tests for typing after inline math and code.

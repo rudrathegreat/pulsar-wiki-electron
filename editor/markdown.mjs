@@ -78,6 +78,7 @@ export const schema = new Schema({
     }),
   marks: marks.update('code', {
     ...marks.get('code'),
+    inclusive: false,
     attrs: { params: { default: '' } },
     toDOM: mark => ['code', { 'data-language': mark.attrs.params }, 0],
   }).update('link', {
@@ -244,6 +245,13 @@ export function startInlineDraft(tr, queryLength, kind) {
   const start = tr.selection.from - queryLength;
   tr.replaceWith(start, tr.selection.from, schema.nodes.inline_draft.create({ kind }));
   return tr.setSelection(TextSelection.create(tr.doc, start + 1));
+}
+
+export function exitInlineAtEnd(state, dispatch) {
+  const cursor = state.selection.$cursor;
+  if (cursor?.parent.type !== schema.nodes.inline_draft || cursor.parentOffset !== cursor.parent.content.size) return false;
+  if (dispatch) dispatch(finishInlineDraft(state.tr).scrollIntoView());
+  return true;
 }
 
 export function finishInlineDraft(tr, start = tr.selection.$from.before(), cancel = false) {

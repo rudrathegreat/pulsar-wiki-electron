@@ -6,7 +6,7 @@ import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-li
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
 import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, exitMathBlock,
-  startInlineDraft, finishInlineDraft } from './markdown.mjs';
+  startInlineDraft, finishInlineDraft, exitInlineAtEnd } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
@@ -252,6 +252,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         'Mod-b': toggleMark(schema.marks.strong), 'Mod-i': toggleMark(schema.marks.em),
         'Mod-Shift-s': toggleMark(schema.marks.strike),
         'Mod-Enter': exitCode, Backspace: undoInputRule,
+        ArrowRight: exitInlineAtEnd,
         Enter: chainCommands(moveCell(1), (state, dispatch) => {
           const { $from } = state.selection;
           if ($from.depth < 2 || $from.node(-1).type !== n.list_item) return false;
