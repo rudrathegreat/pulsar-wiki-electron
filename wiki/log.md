@@ -641,4 +641,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Inline editing | Removed the [editing outline](../public/style.css) from inline math and code while keeping caret spacing. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records removal of the inline editing outline.
+| 2026-12-31 | Tables | Added [8 px of space above horizontal scrollbars](../public/style.css) in editable and rendered tables. |
+
+| 2026-12-31 | Tables | Set the [horizontal table scrollbar cursor](../public/style.css) to a pointing hand for hovering and dragging. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the table scrollbar spacing and cursor changes.

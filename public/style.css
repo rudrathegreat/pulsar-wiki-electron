@@ -871,7 +871,16 @@ body {
   /* Place the column button in the page gutter and keep the gap hoverable. */
   margin-right: calc(-1 * (var(--button-width) + var(--button-gap)));
 }
-.wiki-table > div { overflow-x: auto; }
+.wiki-table > div,
+.md-body .md-table-wrap {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+:is(.wiki-table > div, .md-body .md-table-wrap)::-webkit-scrollbar:horizontal,
+:is(.wiki-table > div, .md-body .md-table-wrap)::-webkit-scrollbar-track:horizontal,
+:is(.wiki-table > div, .md-body .md-table-wrap)::-webkit-scrollbar-thumb:horizontal {
+  cursor: pointer;
+}
 .wiki-table .wiki-add:first-of-type { writing-mode: vertical-rl; min-height: 110px; }
 .wiki-table table { height: 100%; counter-reset: column; }
 .wiki-table :is(th, td) {
@@ -1262,7 +1271,6 @@ body {
 
 .md-body .md-table-wrap {
   max-width: 100%;
-  overflow-x: auto;
   margin-bottom: 16px;
 }
 

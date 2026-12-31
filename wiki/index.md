@@ -154,7 +154,7 @@ Type `/table` and select **Table** to [choose the table size](../editor/tables.m
 
 In dark mode, table headers are transparent. The [rounded highlight](../public/style.css) leaves a small gap on all sides of the active cell and fades between cells unless you prefer reduced motion.
 
-[Tables](../public/style.css) span the full text width. The **+ Column** button sits in the right margin.
+[Tables](../public/style.css) span the full text width. Wide tables have an 8 px gap above the horizontal scrollbar. The cursor changes to a pointing hand when you hover over or drag the scrollbar. The **+ Column** button sits in the right margin.
 
 Use the [slash menu](../editor/wiki-editor.js) at the start of a paragraph for **Code block** (`/code`) or **Math block** (`/math`). Within a sentence, type `/icode` for **Inline code** or `/imath` for **Inline math** after a space. Press Enter and type the code or LaTeX without delimiters. At the end, press **Right Arrow** or **Enter** to [finish the inline entry](../editor/markdown.mjs). Keep typing in plain text or press **Enter** to start a new paragraph.
 
@@ -196,4 +196,4 @@ With the caret immediately after inline math or code, press **Left Arrow** to [r
 
 Use the [arrow keys](../editor/wiki-editor.js) to move across either edge of inline math or code. A [small gap](../public/style.css) separates the caret from the box when typing adds ordinary text.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes caret spacing after removal of the inline editing outline.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes the spacing and cursor for horizontal table scrollbars.
