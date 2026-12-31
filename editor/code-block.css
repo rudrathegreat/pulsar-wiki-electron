@@ -124,7 +124,6 @@
   border: none;
   border-radius: 0 var(--radius) var(--radius) var(--radius);
 }
-.wiki-code code { caret-color: var(--text-1); }
 .wiki-code .syntax-comment { color: light-dark(#087408, #7fb36b); }
 .wiki-code :is(.syntax-keyword, .syntax-tag, .syntax-atrule) { color: light-dark(#0000cc, #c586c0); }
 .wiki-code :is(.syntax-string, .syntax-char, .syntax-attr-value, .syntax-string-interpolation, .syntax-template-string) { color: light-dark(#a31515, #ce9178); }

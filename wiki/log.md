@@ -619,4 +619,10 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Code languages | Increased the [gap before the arrow](../editor/code-block.css) to 15px. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the 15px gap before the language selector arrow.
+| 2026-12-31 | Inline code | Made [inline code and math](../editor/wiki-editor.js) share the same highlighted input and keyboard controls. |
+
+| 2026-12-31 | Inline code | Applied the [monospace font](../public/style.css) as soon as the inline code input opens. |
+
+| 2026-12-31 | Inline code | Matched [inline code typography](../public/style.css) to regular code blocks during and after entry. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the shared typography for inline code and code blocks.

@@ -64,9 +64,10 @@ export const schema = new Schema({
       table_header: cellSpec('th'),
       table_cell: cellSpec('td'),
       formula: { group: 'inline', inline: true, attrs: { source: {} }, toDOM: node => ['span', node.attrs.source] },
-      inline_math: {
+      inline_draft: {
+        attrs: { kind: {} },
         group: 'inline', inline: true, content: 'text*', marks: '', code: true,
-        toDOM: () => ['span', { class: 'wiki-inline-math', spellcheck: 'false' }, 0],
+        toDOM: node => ['span', { class: 'wiki-inline-draft', 'data-kind': node.attrs.kind, spellcheck: 'false' }, 0],
       },
       source_block: { group: 'block', content: 'text*', marks: '', code: true, defining: true, toDOM: () => ['pre', 0] },
       math_block: {
@@ -182,7 +183,10 @@ const serializer = new MarkdownSerializer({
     });
   },
   formula(state, node) { state.write(node.attrs.source); },
-  inline_math(state, node) { state.write(inlineMathSource(node)); },
+  inline_draft(state, node) {
+    const content = inlineContent(node);
+    if (content) state.renderInline(schema.nodes.paragraph.create(null, content));
+  },
   source_block(state, node) { state.write(node.textContent); state.closeBlock(node); },
   math_block(state, node) {
     state.write(node.attrs.open + node.textContent + node.attrs.close);
@@ -203,33 +207,31 @@ function contentEnd(doc) {
   return doc.content.size - (declaration ? last.nodeSize : 0);
 }
 
-function inlineMathSource(node) {
-  const value = node.textContent.trim();
-  return value ? '$' + value + '$' : '';
+function inlineContent(node) {
+  const value = node.textContent;
+  if (!value.trim()) return null;
+  if (node.attrs.kind === 'inline_code') return schema.text(value, [schema.marks.code.create()]);
+  return schema.nodes.formula.create({ source: '$' + value.trim() + '$' });
 }
 
-export function startInlineMath(tr, queryLength) {
+export function startInlineDraft(tr, queryLength, kind) {
   const start = tr.selection.from - queryLength;
-  tr.replaceWith(start, tr.selection.from, schema.nodes.inline_math.create());
+  tr.replaceWith(start, tr.selection.from, schema.nodes.inline_draft.create({ kind }));
   return tr.setSelection(TextSelection.create(tr.doc, start + 1));
 }
 
-export function finishInlineMath(tr, start = tr.selection.$from.before(), cancel = false) {
+export function finishInlineDraft(tr, start = tr.selection.$from.before(), cancel = false) {
   const node = tr.doc.nodeAt(start);
-  const source = cancel ? '' : inlineMathSource(node);
+  const content = cancel ? null : inlineContent(node);
   const end = start + node.nodeSize;
-  if (source) tr.replaceWith(start, end, schema.nodes.formula.create({ source }));
-  else tr.delete(start, end);
+  const inside = tr.selection.from > start && tr.selection.to < end;
+  if (!content) return tr.delete(start, end);
+  tr.replaceWith(start, end, content);
+  if (inside) {
+    tr.setSelection(TextSelection.create(tr.doc, start + content.nodeSize));
+    tr.removeStoredMark(schema.marks.code);
+  }
   return tr;
-}
-
-export function insertInlineCode(tr, queryLength, value) {
-  const end = tr.selection.from;
-  const start = end - queryLength;
-  const node = schema.text(value, [schema.marks.code.create()]);
-  tr.replaceWith(start, end, node);
-  return tr.setSelection(TextSelection.create(tr.doc, start + node.nodeSize))
-    .removeStoredMark(schema.marks.code);
 }
 
 export function exitMathBlock(tr) {

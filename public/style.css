@@ -944,21 +944,15 @@ body {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.wiki-slash form:not([hidden]) { display: flex; gap: 5px; }
-.wiki-slash form input {
-  flex: 1; min-width: 0; padding: 6px; font: 13px var(--mono);
-  color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
-}
 /* Keep Chromium's caret inside the empty span without adding text to Markdown. */
-.wiki-inline .wiki-inline-math:empty::before { content: "\200b"; }
-.wiki-inline .wiki-inline-math {
+.wiki-inline .wiki-inline-draft:empty::before { content: "\200b"; }
+.wiki-inline .wiki-inline-draft {
   display: inline-block;
   min-width: 1ch;
   padding: 0 4px;
   background: var(--surface-3);
   border-radius: var(--radius-sm);
 }
-.wiki-slash form button { width: auto; }
 .wiki-table-picker { overflow: auto; padding: 6px; font-size: 14px; }
 .wiki-table-picker > div:last-child { display: grid; gap: 4px; margin-top: 8px; }
 .wiki-slash .wiki-table-picker button {
@@ -1185,10 +1179,13 @@ body {
   line-height: 1.7;
 }
 
+.md-body code,
+.md-body .wiki-inline-draft[data-kind="inline_code"] {
+  font: normal 12.5px/1.6 var(--mono);
+  letter-spacing: normal;
+  caret-color: var(--text-1);
+}
 .md-body code {
-  font-family: var(--mono);
-  font-weight: normal;
-  font-size: 12.5px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 4px;

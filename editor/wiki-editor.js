@@ -5,8 +5,8 @@ import { history, undo, redo } from 'prosemirror-history';
 import { splitListItem, liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { keymap } from 'prosemirror-keymap';
 import { inputRules, InputRule, textblockTypeInputRule, wrappingInputRule, undoInputRule } from 'prosemirror-inputrules';
-import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, insertInlineCode, exitMathBlock,
-  startInlineMath, finishInlineMath } from './markdown.mjs';
+import { readPage, schema, inlineSyntax, sourceFileHref, selectAppendParagraph, exitMathBlock,
+  startInlineDraft, finishInlineDraft } from './markdown.mjs';
 import 'prosemirror-view/style/prosemirror.css';
 import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.mjs';
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
@@ -169,56 +169,14 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const picker = tablePicker(size => applyCommand(view, ['', '', '', 'table', size]));
   picker.dom.hidden = true;
   picker.dom.onmousedown = e => e.preventDefault();
-  const form = document.createElement('form');
-  form.hidden = true;
-  const input = document.createElement('input');
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  const submit = document.createElement('button');
-  submit.textContent = 'Insert';
-  submit.onmousedown = e => e.preventDefault();
-  form.append(input, submit);
-  form.onsubmit = e => {
-    e.preventDefault();
-    if (!input.value.trim()) return;
-    const length = slash(view.state)?.[0].length ?? 0;
-    const tr = insertInlineCode(view.state.tr, length, input.value);
-    resetPicker();
-    view.focus();
-    view.dispatch(tr.scrollIntoView());
-  };
-  form.onkeydown = e => {
-    if (e.isComposing) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      dismiss();
-    }
-  };
-  form.onfocusout = e => {
-    if (!form.contains(e.relatedTarget) && !form.hidden) {
-      dismiss(false);
-      save();
-    }
-  };
-  menu.append(list, picker.dom, form, close);
+  menu.append(list, picker.dom, close);
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
   function choose(command) {
-    if (command[3] === 'inline_math') {
+    if (isInline(command[3])) {
       const length = slash(view.state)?.[0].length ?? 0;
-      view.dispatch(startInlineMath(view.state.tr, length).scrollIntoView());
+      view.dispatch(startInlineDraft(view.state.tr, length, command[3]).scrollIntoView());
       view.focus();
-      return;
-    }
-    if (command[3] === 'inline_code') {
-      list.hidden = true;
-      form.hidden = false;
-      input.name = command[3];
-      input.placeholder = 'Inline code';
-      input.setAttribute('aria-label', command[1]);
-      input.value = '';
-      input.focus();
-      showMenu();
       return;
     }
     if (command[3] !== 'table') return applyCommand(view, command);
@@ -230,21 +188,18 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   function resetPicker() {
     list.hidden = false;
     picker.dom.hidden = true;
-    form.hidden = true;
   }
-  function dismiss(refocus = true) {
-    const editing = !form.hidden;
+  function dismiss() {
     resetPicker();
     adding = false;
     dismissed = menu.hidden = true;
-    if (editing && refocus) view.focus();
   }
   function showMenu() {
     const match = adding ? ['', ''] : slash(view.state);
     if (!match) dismissed = false;
-    menu.hidden = !match || dismissed || (!view.hasFocus() && form.hidden);
+    menu.hidden = !match || dismissed || !view.hasFocus();
     if (menu.hidden) return;
-    if (!picker.dom.hidden || !form.hidden) return positionMenu(match);
+    if (!picker.dom.hidden) return positionMenu(match);
     const query = match[1].toLowerCase();
     const { $from } = view.state.selection;
     const inlineOnly = !adding && (match.index > 0 || isCell($from.parent));
@@ -319,14 +274,14 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
         appendTransaction(transactions, previous, state) {
           // Finish the draft when the cursor leaves it by mouse or arrow key.
           const { $from } = previous.selection;
-          if ($from.parent.type !== n.inline_math) return;
+          if ($from.parent.type !== n.inline_draft) return;
           let start = $from.before();
           for (const tr of transactions) start = tr.mapping.map(start);
           const draft = state.doc.nodeAt(start);
-          if (draft?.type !== n.inline_math) return;
+          if (draft?.type !== n.inline_draft) return;
           const { from, to } = state.selection;
           if (from > start && to < start + draft.nodeSize) return;
-          return finishInlineMath(state.tr, start);
+          return finishInlineDraft(state.tr, start);
         },
       }),
     ] }),
@@ -344,11 +299,11 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     },
     handleKeyDown(view, event) {
       const { $from } = view.state.selection;
-      if (!event.isComposing && $from.parent.type === n.inline_math &&
+      if (!event.isComposing && $from.parent.type === n.inline_draft &&
           (event.key === 'Enter' || event.key === 'Escape' ||
             (event.key === 'Backspace' && !$from.parent.content.size))) {
         const start = $from.before();
-        const tr = finishInlineMath(view.state.tr, start, event.key === 'Escape');
+        const tr = finishInlineDraft(view.state.tr, start, event.key === 'Escape');
         view.dispatch(tr.scrollIntoView());
         return true;
       }
@@ -369,7 +324,6 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
     },
     handleDOMEvents: {
       blur() {
-        if (!form.hidden) return;
         resetPicker(); adding = false; menu.hidden = true; save();
       },
       focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
-import { readPage, schema, selectAppendParagraph, insertInlineCode, exitMathBlock,
-  startInlineMath, finishInlineMath } from '../editor/markdown.mjs';
+import { readPage, schema, selectAppendParagraph, exitMathBlock,
+  startInlineDraft, finishInlineDraft } from '../editor/markdown.mjs';
 
 test('code titles survive Markdown round trips and preserve fence options', () => {
   const name = 'Plot "pulse" `profile` \\ 1';
@@ -40,22 +40,26 @@ test('code colours follow edits and language changes without altering Markdown',
   }
 });
 
-test('inline math is typed directly in the paragraph and can be cancelled', () => {
-  const { tr, write } = edit('See /imath here');
-  tr.setSelection(TextSelection.create(tr.doc, 11));
-  startInlineMath(tr, 6);
-  assert.equal(tr.selection.$from.parent.type, schema.nodes.inline_math);
-  assert.equal(tr.selection.$from.parent.textContent, '');
-  tr.insertText('a_i');
-  assert.equal(write(tr.doc), 'See $a_i$ here');
-  finishInlineMath(tr, tr.selection.$from.before(), true).insertText('text');
-  assert.equal(write(tr.doc), 'See text here');
-});
+for (const [type, query, value, expected] of [
+  ['inline_code', '/icode', 'a_b()', '`a_b()`'],
+  ['inline_math', '/imath', 'a_i', '$a_i$'],
+]) {
+  test(type + ' is typed directly in the paragraph and can be cancelled', () => {
+    const { tr, write } = edit('See ' + query + ' here');
+    tr.setSelection(TextSelection.create(tr.doc, 11));
+    startInlineDraft(tr, query.length, type);
+    assert.equal(tr.selection.$from.parent.type, schema.nodes.inline_draft);
+    assert.equal(tr.selection.$from.parent.textContent, '');
+    tr.insertText(value);
+    assert.equal(write(tr.doc), 'See ' + expected + ' here');
+    finishInlineDraft(tr, tr.selection.$from.before(), true).insertText('text');
+    assert.equal(write(tr.doc), 'See text here');
+  });
+}
 
 test('inline commands replace only the query and leave the cursor in ordinary text', () => {
   function insertInline(tr, length, type, value) {
-    if (type === 'inline_code') return insertInlineCode(tr, length, value);
-    return finishInlineMath(startInlineMath(tr, length).insertText(value));
+    return finishInlineDraft(startInlineDraft(tr, length, type).insertText(value));
   }
   for (const [type, query, value, expected] of [
     ['inline_code', '/icode', 'a_b()', '`a_b()`'],
