@@ -30,6 +30,9 @@ document.querySelectorAll('.source-result-controls select').forEach(select => {
     item.className = 'source-select-option';
     item.setAttribute('role', 'option');
     item.textContent = option.textContent;
+    item.addEventListener('pointermove', () => {
+      if (active !== index) highlight(index, false);
+    });
     item.addEventListener('pointerdown', event => event.preventDefault());
     item.addEventListener('click', () => choose(index));
     menu.append(item);
@@ -39,11 +42,11 @@ document.querySelectorAll('.source-result-controls select').forEach(select => {
   let prefix = '';
   let lastTyped = 0;
   const isOpen = () => menu.matches(':popover-open');
-  function highlight(index) {
+  function highlight(index, scroll = true) {
     active = index;
     options.forEach((item, i) => item.classList.toggle('is-active', i === active));
     trigger.setAttribute('aria-activedescendant', options[active].id);
-    options[active].scrollIntoView({ block: 'nearest' });
+    if (scroll) options[active].scrollIntoView({ block: 'nearest' });
   }
   function sync() {
     trigger.textContent = select.selectedOptions[0].textContent;

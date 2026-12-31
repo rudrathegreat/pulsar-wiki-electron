@@ -601,4 +601,16 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Code block titles | Removed the [title tab’s focus highlight](../editor/code-block.css). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the title focus highlight.
+| 2026-12-31 | Dropdown menus | Matched the [Sources options](../public/style.css) and [code language picker](../editor/code-block.css) to the rounded rows and hover highlight in the slash menu. |
+
+| 2026-12-31 | Dropdown arrows | Reused the [Sources arrow](../public/style.css) and its open state in the code language selector. |
+
+| 2026-12-31 | Language menu | Made the [language list](../editor/code-block.mjs) scroll inside the [picker](../editor/code-block.css) so it uses the [slash menu scrollbar](../public/style.css). |
+
+| 2026-12-31 | Scrollbar spacing | Added [5px of top and right padding](../editor/code-block.css) to keep the language scrollbar clear of the rounded corner. |
+
+| 2026-12-31 | Scrollbar spacing | Matched the [bottom inset](../editor/code-block.css) to the 5px top and right insets. |
+
+| 2026-12-31 | Slash menu | Added a [5px gap](../public/style.css) between options and the scrollbar. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the slash menu’s scrollbar spacing.

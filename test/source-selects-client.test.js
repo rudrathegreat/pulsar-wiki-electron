@@ -102,3 +102,14 @@ test('keyboard navigation previews, commits, cancels and finds options by typing
   key('Tab');
   assert.equal(menu.open, false);
 });
+
+test('hover moves the highlight without committing and arrow keys continue from it', () => {
+  const { select, trigger, menu, click, key } = setup();
+  click(trigger);
+  menu.children[1].dispatchEvent({ type: 'pointermove' });
+  assert.match(trigger.attributes['aria-activedescendant'], /option-1$/);
+  assert.equal(select.selectedIndex, 0);
+  key('ArrowDown');
+  key('Enter');
+  assert.equal(select.selectedIndex, 2);
+});

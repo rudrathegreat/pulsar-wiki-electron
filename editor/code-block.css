@@ -49,6 +49,31 @@
   cursor: pointer;
 }
 
+.wiki-code-header select,
+.wiki-code-header select::picker(select) { appearance: base-select; }
+
+.wiki-code-header select { align-items: center; }
+.wiki-code-header select::picker(select) {
+  min-width: min(180px, 95vw);
+  margin-block: 6px;
+  padding: 5px 5px 5px 0;
+  overflow: hidden;
+  color: var(--text-1);
+  background: var(--sidebar-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: 12px var(--font);
+}
+.wiki-code-languages {
+  max-height: min(313px, 44vh - 12px);
+  padding: 0 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wiki-code-header option { background: transparent; }
+.wiki-code-header option:checked { font-weight: 600; }
+.wiki-code-header option::checkmark { order: 1; margin-left: auto; }
+
 .wiki-code select:hover { background: color-mix(in srgb, var(--surface), var(--text-1) 8%); }
 .wiki-inline .wiki-code pre:has(> code) {
   margin: 0;

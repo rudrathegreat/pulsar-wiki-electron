@@ -926,12 +926,19 @@ body {
   pointer-events: none;
 }
 .wiki-slash {
-  position: fixed; z-index: 150; padding: 5px; width: min(320px, 95vw); max-height: min(325px, 44vh);
+  position: fixed; z-index: 150; width: min(320px, 95vw); max-height: min(325px, 44vh);
+}
+.wiki-slash, .source-select-menu {
+  padding: 5px;
   border: 1px solid var(--border);
   border-radius: 9px; background: var(--sidebar-bg);
 }
 .wiki-slash:not([hidden]) { display: flex; flex-direction: column; }
-.wiki-slash [role=listbox] { overflow: auto; overscroll-behavior: contain; }
+.wiki-slash [role=listbox] {
+  padding-right: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .wiki-slash form:not([hidden]) { display: flex; gap: 5px; }
 .wiki-slash form input {
   flex: 1; min-width: 0; padding: 6px; font: 13px var(--mono);
@@ -967,12 +974,15 @@ body {
 .wiki-slash > button { order: 2; flex: none; }
 .wiki-slash button[hidden] { display: none; }
 .wiki-slash button:disabled { opacity: .45; cursor: not-allowed; }
-.wiki-slash button {
+.wiki-slash button, .source-select-option, .wiki-code-header option {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
   border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.wiki-slash button + button { margin-top: 4px; }
-.wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true] {
+.wiki-slash button + button, .source-select-option + .source-select-option,
+.wiki-code-header option + option { margin-top: 4px; }
+.wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true],
+.source-select-option.is-active,
+.wiki-code-header option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 8%, transparent) !important;
 }
 .wiki-slash b {
@@ -2813,8 +2823,11 @@ button:disabled {
 [data-theme="light"] .source-result-controls .source-select-trigger { background: #eee !important; }
 .source-result-controls .source-select-trigger { background: #222 !important; border: 0 !important; }
 [data-theme="light"] .source-result-controls .source-select-trigger { background: #eee !important; }
-.source-select-trigger::after {
+.source-select-trigger::after,
+.wiki-code-header select::picker-icon {
   content: '';
+  box-sizing: border-box;
+  color: inherit;
   width: 6px;
   height: 6px;
   flex: 0 0 auto;
@@ -2823,37 +2836,20 @@ button:disabled {
   border-bottom: 1px solid currentColor;
   transform: rotate(45deg);
 }
-.source-select-trigger[aria-expanded="true"]::after { transform: translateY(3px) rotate(225deg); }
+.source-select-trigger[aria-expanded="true"]::after,
+.wiki-code-header select:open::picker-icon { transform: translateY(3px) rotate(225deg); }
 .source-select-trigger:focus-visible { outline: 1px solid var(--focus); outline-offset: 3px; }
 .source-select-menu {
   position: fixed;
   inset: auto;
   margin: 0;
-  padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--surface);
   color: var(--text-1);
-  border: 1px solid #ccc;
-  border-radius: var(--radius-sm);
   font: 12px var(--font);
   box-shadow: none;
 }
-[data-theme="light"] .source-select-menu { background: #fff; }
-[data-theme="dark"] .source-select-menu { border-color: #333; }
-.source-select-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 7px 8px;
-  cursor: pointer;
-}
-.source-select-option + .source-select-option { border-top: 1px solid var(--border); }
-.source-select-option:hover,
-.source-select-option.is-active { background: #eee; }
-[data-theme="dark"] .source-select-option:hover,
-[data-theme="dark"] .source-select-option.is-active { background: #222; }
+.source-select-option { justify-content: space-between; }
 .source-select-option[aria-selected="true"] { font-weight: 600; }
 .source-select-option[aria-selected="true"]::after { content: '\2713'; }
 

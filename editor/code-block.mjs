@@ -74,7 +74,11 @@ export function codeBlockView(node, view, getPos) {
   title.spellcheck = false;
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Code language');
-  for (const [id, name] of languages) select.add(new Option(name, id));
+  // Scroll a real element so the picker uses the app's custom scrollbar.
+  const options = document.createElement('div');
+  options.className = 'wiki-code-languages';
+  for (const [id, name] of languages) options.append(new Option(name, id));
+  select.append(options);
   const pre = document.createElement('pre');
   const contentDOM = document.createElement('code');
   contentDOM.spellcheck = false;
@@ -89,7 +93,7 @@ export function codeBlockView(node, view, getPos) {
     const id = language(node);
     if (select.value !== id) {
       if (select.length > languages.size) select.remove(languages.size);
-      if (!languages.has(id)) select.add(new Option(id, id));
+      if (!languages.has(id)) options.append(new Option(id, id));
       select.value = id;
     }
     return true;

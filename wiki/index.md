@@ -176,4 +176,10 @@ PulsarWiki [links saved source filenames](../agent/source-links.js) in completed
 
 In a [code block](../editor/code-block.mjs), click **Add title** beside the language menu. The caret shows where you can type in the [title tab](../editor/code-block.css). Press Enter to move into the code. Choose a language from the menu to highlight syntax as you type, or choose **Plain text** to turn off highlighting.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update explains how to title a code block and select a language for highlighting.
+The [Sources dropdowns](../public/style.css) and [code language menu](../editor/code-block.css) use the same rounded rows as the slash menu. Hover over an option to highlight it. Both dropdown arrows point up when the menu is open.
+
+The [language list](../editor/code-block.mjs) uses the same [slim scrollbar](../public/style.css) as the slash menu. It sits [5px inside the top, right and bottom edges](../editor/code-block.css).
+
+The [slash menu](../public/style.css) leaves 5px between its options and the scrollbar.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes the gap beside the slash menu’s scrollbar.
