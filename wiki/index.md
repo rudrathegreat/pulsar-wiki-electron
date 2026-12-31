@@ -182,4 +182,8 @@ The [language list](../editor/code-block.mjs) uses the same [slim scrollbar](../
 
 The [slash menu](../public/style.css) leaves 5px between its options and the scrollbar.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes the gap beside the slash menu’s scrollbar.
+The [code language selector](../editor/code-block.mjs) shows [Seti icons](../editor/code-block.css) beside the selected language and each menu option.
+
+The [selector spacing](../editor/code-block.css) leaves 3px between the icon and label and 15px between the label and arrow.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes the spacing in the code language selector.

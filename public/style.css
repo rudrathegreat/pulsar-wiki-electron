@@ -1,5 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
+@font-face {
+  font-family: WikiSeti;
+  src: url('/seti/seti.woff') format('woff');
+}
+
 /* Folder-based startup, with the quiet layout of an editor welcome tab. */
 body:not(.workspace-ready) #app { display: none; }
 body.workspace-ready #workspace-welcome { display: none; }

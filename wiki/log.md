@@ -613,4 +613,10 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Slash menu | Added a [5px gap](../public/style.css) between options and the scrollbar. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the slash menu’s scrollbar spacing.
+| 2026-12-31 | Code languages | Added [Seti icons](../editor/code-block.css) to the [language selector](../editor/code-block.mjs) and bundled the [font licence](../public/seti/LICENSE.txt). |
+
+| 2026-12-31 | Code languages | [Moved icons closer to labels and increased the gap before the arrow](../editor/code-block.css). |
+
+| 2026-12-31 | Code languages | Increased the [gap before the arrow](../editor/code-block.css) to 15px. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the 15px gap before the language selector arrow.

@@ -52,7 +52,10 @@
 .wiki-code-header select,
 .wiki-code-header select::picker(select) { appearance: base-select; }
 
-.wiki-code-header select { align-items: center; }
+.wiki-code-header select {
+  align-items: center;
+  gap: 15px;
+}
 .wiki-code-header select::picker(select) {
   min-width: min(180px, 95vw);
   margin-block: 6px;
@@ -70,6 +73,47 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.wiki-code-header selectedcontent,
+.wiki-code-header option {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.wiki-code-header selectedcontent {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Cursor's Seti theme uses the default file for plain text, Fortran and MATLAB. */
+.wiki-seti {
+  flex: none;
+  font: 18px/1 WikiSeti;
+  color: light-dark(#bfc2c1, #d4d7d6);
+}
+.wiki-seti::before { content: "\E023"; }
+.wiki-seti[data-language="python"]::before { content: "\E07B"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="bash"]::before { content: "\E089"; color: light-dark(#7fae42, #8dc149); }
+.wiki-seti[data-language="c"]::before { content: "\E00C"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="cpp"]::before { content: "\E01A"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="csharp"]::before { content: "\E00B"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="css"]::before { content: "\E01D"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="go"]::before { content: "\E03A"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="html"]::before { content: "\E048"; color: light-dark(#cc6d2e, #e37933); }
+.wiki-seti[data-language="java"]::before { content: "\E050"; color: light-dark(#b8383d, #cc3e44); }
+.wiki-seti[data-language="javascript"]::before { content: "\E051"; color: light-dark(#b7b73b, #cbcb41); }
+.wiki-seti[data-language="json"]::before { content: "\E055"; color: light-dark(#b7b73b, #cbcb41); }
+.wiki-seti[data-language="julia"]::before { content: "\E056"; color: light-dark(#9068b0, #a074c4); }
+.wiki-seti[data-language="latex"]::before { content: "\E094"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="markdown"]::before { content: "\E060"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="powershell"]::before { content: "\E074"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="r"]::before { content: "\E001"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="rust"]::before { content: "\E082"; color: light-dark(#627379, #6d8086); }
+.wiki-seti[data-language="sql"]::before { content: "\E022"; color: light-dark(#dd4b78, #f55385); }
+.wiki-seti[data-language="typescript"]::before { content: "\E099"; color: light-dark(#498ba7, #519aba); }
+.wiki-seti[data-language="xml"]::before { content: "\E0A5"; color: light-dark(#cc6d2e, #e37933); }
+.wiki-seti[data-language="yaml"]::before { content: "\E0A7"; color: light-dark(#9068b0, #a074c4); }
+
 .wiki-code-header option { background: transparent; }
 .wiki-code-header option:checked { font-weight: 600; }
 .wiki-code-header option::checkmark { order: 1; margin-left: auto; }

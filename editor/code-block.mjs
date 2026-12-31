@@ -62,6 +62,16 @@ export function withCodeTitle(params, title) {
   return (rest || 'text') + ' title=' + JSON.stringify(title).replaceAll('`', '\\u0060');
 }
 
+function languageOption(id, name) {
+  const option = new Option(name, id);
+  const icon = document.createElement('span');
+  icon.className = 'wiki-seti';
+  icon.dataset.language = id;
+  icon.setAttribute('aria-hidden', 'true');
+  option.prepend(icon);
+  return option;
+}
+
 export function codeBlockView(node, view, getPos) {
   const dom = document.createElement('div');
   dom.className = 'wiki-code';
@@ -74,10 +84,15 @@ export function codeBlockView(node, view, getPos) {
   title.spellcheck = false;
   const select = document.createElement('select');
   select.setAttribute('aria-label', 'Code language');
+  // Let the browser mirror the selected option, including its icon.
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.append(document.createElement('selectedcontent'));
+  select.append(button);
   // Scroll a real element so the picker uses the app's custom scrollbar.
   const options = document.createElement('div');
   options.className = 'wiki-code-languages';
-  for (const [id, name] of languages) options.append(new Option(name, id));
+  for (const [id, name] of languages) options.append(languageOption(id, name));
   select.append(options);
   const pre = document.createElement('pre');
   const contentDOM = document.createElement('code');
@@ -93,7 +108,7 @@ export function codeBlockView(node, view, getPos) {
     const id = language(node);
     if (select.value !== id) {
       if (select.length > languages.size) select.remove(languages.size);
-      if (!languages.has(id)) options.append(new Option(id, id));
+      if (!languages.has(id)) options.append(languageOption(id, id));
       select.value = id;
     }
     return true;
