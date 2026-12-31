@@ -2837,7 +2837,12 @@ function renderThread(thread) {
       ? '**A new saved chat is ready.**\n\nAsk a question about the PulsarWiki, or tell the agent what to update.'
       : '**Connect an AI provider to get started.**\n\nYour conversations are saved locally.');
   } else {
-    for (const message of thread.messages) appendChatMsg(message.role, message.text);
+    for (const message of thread.messages) {
+      const row = appendChatMsg(message.role, message.text);
+      if (message.timeoutNotice) {
+        showChatNotice('Error: ' + message.timeoutNotice, true, row.querySelector('.chat-bubble'));
+      }
+    }
   }
   scrollChat();
 }
@@ -2853,8 +2858,10 @@ async function refreshThreads({ createIfEmpty = false } = {}) {
 }
 
 async function selectThread(id, { refresh = true } = {}) {
-  if (state.aiRunning && id !== state.activeThreadId) return;
+  // Reloading even the current thread would detach the live response.
+  if (state.aiRunning) return;
   const thread = await api.getThread(id);
+  if (state.aiRunning) return;
   state.activeThreadId = id;
   renderThreads();
   renderThread(thread);
@@ -3163,7 +3170,7 @@ function connectDirectAgentWS() {
     if (message.type === 'tool-status') handleToolStatus(message);
     if (message.type === 'error') handleAiError(message);
     if (message.type === 'thread-updated') void refreshThreads();
-    if (message.type === 'done') handleAiDone();
+    if (message.type === 'done') handleAiDone(message.code);
   };
 }
 
@@ -3225,10 +3232,19 @@ function handleToolStatus(event) {
   scrollChat();
 }
 
+function showChatNotice(text, isError, container = aiTarget?.el) {
+  if (!container) container = appendChatMsg('ai', '').querySelector('.chat-bubble');
+  if (container === aiTarget?.el && !aiTarget.buffer) container.replaceChildren();
+  const notice = document.createElement('div');
+  notice.className = isError ? 'chat-error' : 'chat-stopped';
+  notice.setAttribute('role', isError ? 'alert' : 'status');
+  notice.textContent = text;
+  container.appendChild(notice);
+  scrollChat();
+}
+
 function handleAiError(message) {
-  const text = '> ' + stripEmoji(message.text || 'The agent request failed.');
-  if (aiTarget) handleAiChunk('\n\n' + text);
-  else appendChatMsg('ai', text);
+  showChatNotice('Error: ' + stripEmoji(message.text || 'The agent request failed.'), true);
   if (['reauthorization-required', 'plan-permission-required'].includes(message.code)) {
     void refreshChatGPTStatus();
     if (aiTarget && !aiTarget.recoveryShown) {
@@ -3243,7 +3259,8 @@ function handleAiError(message) {
   }
 }
 
-function handleAiDone() {
+function handleAiDone(code) {
+  if (code === -1 && aiTarget) showChatNotice('You stopped this request.', false);
   state.aiRunning = false;
   dom.chatAbort.style.display = 'none';
   if (aiTarget) aiTarget.activity.classList.remove('is-active');
@@ -3259,6 +3276,7 @@ function appendChatMsg(role, text) {
   if (role !== 'user') typesetMath(el);
   dom.chatMessages.appendChild(el);
   scrollChat();
+  return el;
 }
 
 function handleChatWikiLink(event) {

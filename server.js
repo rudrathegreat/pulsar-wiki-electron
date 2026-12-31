@@ -49,7 +49,8 @@ const CHAT_PROTOCOL_VERSION = 4;
 const SESSION_COOKIE_NAME = 'pulsarwiki_session';
 const SESSION_TOKEN = crypto.randomBytes(32).toString('hex');
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-const CHAT_TIMEOUT_MS = 120000;
+const CHAT_TIMEOUT_MINUTES = 15;
+const INGEST_TIMEOUT_MS = 120000;
 let boundPort = null;
 
 const chatgptAuth = new ChatGPTAuthService();
@@ -149,7 +150,7 @@ async function runIngestJob(job) {
     await currentWorkspace().agentService.runTurn({
       threadId: thread.id,
       text: `New research sources were imported into raw/:\n${descriptions}\n\nBegin the canonical ingest workflow for these sources and update the research workspace as allowed by GEMINI.md. Read every source in full and preserve source citations. If the workflow requires user review before edits, present the key takeaways in this saved chat and clearly state what confirmation is needed.`,
-      onDelta() {}, onTool() {}, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+      onDelta() {}, onTool() {}, signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
     });
     job.status = 'completed';
   } catch (error) {
@@ -900,7 +901,22 @@ wss.on('connection', (ws, request) => {
     stopActiveTurn();
     const id = ++requestId;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+    let partialReply = '';
+    const timeout = setTimeout(() => {
+      if (activeTurn?.id !== id) return;
+      stopActiveTurn();
+      let text = `The chat request timed out after ${CHAT_TIMEOUT_MINUTES} minutes. Some edits may have been saved. Check the wiki change log before retrying.`;
+      try {
+        workspace.agentService.threadStore.append(message.threadId, [
+          { role: 'user', text: message.text },
+          { role: 'assistant', text: partialReply, timeoutNotice: text },
+        ]);
+      } catch {
+        text += ' Unable to save this exchange. Copy it before leaving the chat.';
+      }
+      send({ type: 'error', threadId: message.threadId, code: 'chat-timeout', text });
+      send({ type: 'done', code: 1, threadId: message.threadId });
+    }, CHAT_TIMEOUT_MINUTES * 60_000);
     activeTurn = { id, controller, timeout, threadId: message.threadId };
     try {
       const thread = await currentWorkspace().agentService.runTurn({
@@ -908,7 +924,9 @@ wss.on('connection', (ws, request) => {
         text: message.text,
         signal: controller.signal,
         onDelta: text => {
-          if (activeTurn?.id === id) send({ type: 'chunk', threadId: message.threadId, text });
+          if (activeTurn?.id !== id) return;
+          partialReply += text;
+          send({ type: 'chunk', threadId: message.threadId, text });
         },
         onTool: event => {
           if (activeTurn?.id === id) send({ type: 'tool-status', threadId: message.threadId, ...event });

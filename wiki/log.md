@@ -577,4 +577,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki editor | Removed the [code block border](../public/style.css) in dark mode. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the removal of the dark mode code block border.
+| 2026-12-31 | Chat | Extended the [chat time limit](../server.js) to 15 minutes, kept immediate cancellation and added [distinct messages](../public/app.js) for timeouts and manual stops. [Chat errors](../public/style.css) now appear in red. |
+
+| 2026-12-31 | Chat | Preserved prompts, partial replies and timeout notices in [saved chats](../agent/thread-store.js). Prevented [reopening the active chat](../public/app.js) from clearing a live reply. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the timeout, cancellation, error display and chat history changes.

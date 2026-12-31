@@ -35,3 +35,44 @@ test('wiki activity shows one readable numbered item per action and updates its 
   context.handleToolStatus({ name: 'read_wiki_page', status: 'completed', subject: 'recovered-page' });
   assert.equal(items[3].textContent, 'Read recovered page');
 });
+
+test('chat errors preserve partial output and manual stops replace typing dots with a neutral notice', () => {
+  const children = ['partial response'];
+  const el = { replaceChildren() { children.length = 0; }, appendChild(child) { children.push(child); } };
+  const target = { el, buffer: 'partial response', activity: { classList: { remove() {} } } };
+  const context = {
+    aiTarget: target, state: {}, dom: { chatAbort: { style: {} } },
+    document: { createElement: () => ({ setAttribute(key, value) { this[key] = value; } }) },
+    scrollChat() {}, stripEmoji: text => text, updateAgentUi() {}, refreshThreads() {},
+  };
+  vm.runInNewContext(source.slice(source.indexOf('function showChatNotice'), source.indexOf('function appendChatMsg')), context);
+  context.handleAiError({ text: 'Timed out' });
+  context.handleAiDone(1);
+  assert.equal(children[0], 'partial response');
+  assert.equal(children[1].className, 'chat-error');
+  assert.equal(children[1].role, 'alert');
+  assert.equal(children[1].textContent, 'Error: Timed out');
+  context.aiTarget = { ...target, buffer: '' };
+  context.handleAiDone(-1);
+  assert.equal(children.length, 1);
+  assert.equal(children[0].role, 'status');
+  assert.equal(children[0].textContent, 'You stopped this request.');
+
+  const rows = [];
+  context.clearChatMessages = () => {};
+  context.appendChatMsg = (role, text) => {
+    const row = { role, text, appendChild(child) { this.notice = child; } };
+    rows.push(row);
+    return { querySelector: () => row };
+  };
+  vm.runInNewContext(source.slice(source.indexOf('function renderThread(thread)'), source.indexOf('async function refreshThreads')), context);
+  context.renderThread({ messages: [
+    { role: 'user', text: 'edit' },
+    { role: 'assistant', text: 'partial', timeoutNotice: 'Timed out' },
+    { role: 'user', text: 'continue' },
+  ] });
+  assert.equal(rows[1].text, 'partial');
+  assert.equal(rows[1].notice.className, 'chat-error');
+  assert.equal(rows[1].notice.textContent, 'Error: Timed out');
+  assert.equal(rows[2].notice, undefined);
+});

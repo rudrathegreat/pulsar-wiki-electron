@@ -1779,7 +1779,11 @@ body {
 }
 
 .chat-activity li { padding-left: 3px; }
-.chat-activity li.is-failed { color: #ff7474; }
+:is(.chat-response, .chat-bubble) > * + :is(.chat-error, .chat-stopped) { margin-top: 10px; }
+.chat-stopped { color: var(--text-2); }
+.chat-error { font-weight: 600; }
+.chat-error, .chat-activity li.is-failed { color: #ff7474; }
+[data-theme="light"] .chat-error,
 [data-theme="light"] .chat-activity li.is-failed { color: #b42318; }
 
 .chat-recovery {

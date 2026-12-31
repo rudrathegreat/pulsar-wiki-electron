@@ -62,7 +62,7 @@ function completedMessages(messages) {
     if (message?.role === 'user') {
       pendingUser = message;
     } else if (message?.role === 'assistant' && pendingUser) {
-      completed.push(pendingUser, message);
+      if (!message.timeoutNotice) completed.push(pendingUser, message);
       pendingUser = null;
     }
   }
@@ -182,6 +182,7 @@ class ThreadStore {
         id: this.makeThreadId(),
         role: entry.role,
         text: entry.text,
+        ...(entry.timeoutNotice && { timeoutNotice: entry.timeoutNotice }),
         createdAt: timestamp,
         provider,
         model,

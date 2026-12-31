@@ -166,4 +166,8 @@ Press **Shift+Enter** to [render the equation](../editor/wiki-editor.js). With `
 
 While you edit a [math block](../public/style.css), it uses the same background and rounded corners as a code block.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes borderless code blocks in both themes.
+[Chat requests](../server.js) can run for up to 15 minutes. [Stop](../public/app.js) cancels the request immediately. Chat errors appear in [red](../public/style.css). If a request times out, check [[log|the change log]] for saved edits before retrying.
+
+After a timeout, [saved chats](../agent/thread-store.js) retain your prompt, any partial reply and the timeout notice. The AI receives only completed exchanges as context for later requests.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update describes chat timeouts, cancellation, error messages and saved conversation history.
