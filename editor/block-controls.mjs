@@ -183,13 +183,13 @@ export function blockControls(root, panel, openPicker, transfer) {
       const block = view.state.doc.child(index);
       moveTo.hidden = !picker || (block.isTextblock && !block.content.size) ||
         (block.type.name === 'paragraph' && /^AI declaration:/i.test(block.textContent));
-      function showPages(focus) {
+      function showPages() {
         if (moving) return;
         if (pages.hidden) picker(index);
-        showSubmenu(moveTo, pages, focus);
+        showSubmenu(moveTo, pages, true);
       }
-      moveTo.onpointerenter = e => { if (e.pointerType === 'mouse') showPages(false); };
-      moveTo.onclick = () => showPages(true);
+      moveTo.onpointerenter = e => { if (e.pointerType === 'mouse') showPages(); };
+      moveTo.onclick = showPages;
       remove.onclick = () => apply(deleteBlock);
       submenu.replaceChildren(...options.map(({ icon, label, selected, convert }) => {
         const item = document.createElement('button');

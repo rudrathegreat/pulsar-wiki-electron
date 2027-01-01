@@ -667,4 +667,6 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Matched the [Move to search clear icon](../public/style.css) to the active theme’s text colour. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the theme colour change for the Move to search icon.
+| 2027-01-01 | Wiki editor | Made the [Move to search box](../editor/block-controls.mjs) take focus when the submenu opens on hover. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records automatic search focus in the Move to submenu.
