@@ -45,10 +45,9 @@ function applyCommand(view, [, , , type, param]) {
   const tail = $from.parent.content.cut($from.parentOffset);
   const paragraph = n.paragraph.create(null, tail);
   let block, pos = start + 1;
-  if (type === 'wiki' || type === 'page') {
+  if (type === 'page') {
     const from = $from.pos - (slash(state)?.[0].length ?? 0);
-    const tr = type === 'wiki' ? state.tr.insertText('[[', from, $from.pos)
-      : state.tr.replaceWith(from, $from.pos, n.formula.create({ source: '[[' + param + ']]' }));
+    const tr = state.tr.replaceWith(from, $from.pos, n.formula.create({ source: '[[' + param + ']]' }));
     view.dispatch(tr.scrollIntoView());
     view.focus();
     return;
@@ -189,10 +188,34 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
   const picker = tablePicker(size => applyCommand(view, ['', '', '', 'table', size]));
   picker.dom.hidden = true;
   picker.dom.onmousedown = e => e.preventDefault();
-  menu.append(list, picker.dom, close);
+  const linkSearch = document.createElement('input');
+  linkSearch.type = 'search';
+  linkSearch.autocomplete = 'off';
+  linkSearch.placeholder = 'Search wiki pages…';
+  linkSearch.setAttribute('aria-label', 'Search wiki pages to link');
+  linkSearch.hidden = true;
+  linkSearch.oninput = event => {
+    // Keep manual [[page]] entry working while the search field has focus.
+    const complete = /^([^\]\n]+)\]\]$/.exec(linkSearch.value);
+    if (!event.isComposing && complete) return applyCommand(view, ['', '', '', 'page', complete[1]]);
+    selected = 0;
+    showMenu();
+  };
+  linkSearch.onblur = () => { if (!linkSearch.hidden) dismiss(); };
+  linkSearch.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      dismiss();
+      view.focus();
+      showMenu();
+    } else if (!menuKey(event.key)) return;
+    event.preventDefault();
+  };
+  menu.append(linkSearch, list, picker.dom, close);
   root.append(menu);
   let matches = [], selected = 0, dismissed = false, adding = false;
   function choose(command) {
+    if (command[3] === 'wiki') return showMenu(true);
     if (isInline(command[3])) {
       const length = slash(view.state)?.[0].length ?? 0;
       view.dispatch(startInlineDraft(view.state.tr, length, command[3]).scrollIntoView());
@@ -206,6 +229,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
     showMenu();
   }
   function resetPicker() {
+    linkSearch.hidden = true;
     list.hidden = false;
     picker.dom.hidden = true;
   }
@@ -215,24 +239,32 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
     dismissed = menu.hidden = true;
     save();
   }
-  function showMenu() {
+  function showMenu(openLink = false) {
     const match = adding ? ['', ''] : slash(view.state);
     if (!match) dismissed = false;
-    menu.hidden = !match || dismissed || !view.hasFocus();
+    menu.hidden = !match || dismissed || (linkSearch.hidden && !view.hasFocus());
     if (menu.hidden) return;
     if (!picker.dom.hidden) return positionMenu(match);
-    const query = match[1].toLowerCase();
+    const opening = linkSearch.hidden && (openLink || match[0].startsWith('[['));
+    if (opening) {
+      linkSearch.value = openLink ? '' : match[1];
+      linkSearch.hidden = false;
+      selected = 0;
+    }
+    const linking = !linkSearch.hidden;
+    const query = (linkSearch.hidden ? match[1] : linkSearch.value).toLowerCase();
     const { $from } = view.state.selection;
     const inlineOnly = !adding && (match.index > 0 || isCell($from.parent));
-    matches = match[0].startsWith('[[')
-      ? pages().filter(page => page.name.includes(query.replace(/ /g, '-'))).slice(0, 30)
+    matches = linking
+      ? pages().filter(page => page.name.toLowerCase().includes(query.replace(/ /g, '-'))).slice(0, 30)
         .map(page => ['[[', page.name, '', 'page', page.name])
       : commands.filter(([, title, aliases, type]) => (!inlineOnly || isInline(type)) &&
         (title + ' ' + aliases).toLowerCase().includes(query));
-    if (!matches.length) { menu.hidden = true; return; }
-    close.hidden = match[0].startsWith('[[');
+    if (!matches.length && linkSearch.hidden) { menu.hidden = true; return; }
+    close.hidden = linking;
     if (matches[selected]?.[3] === 'disabled') selected = matches.findIndex(c => c[3] !== 'disabled');
     list.replaceChildren();
+    if (!matches.length) list.textContent = 'No matching pages.';
     matches.forEach((command, i) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -254,10 +286,11 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
     });
     positionMenu(match);
     list.children[selected]?.scrollIntoView({ block: 'nearest' });
+    if (opening) linkSearch.focus({ preventScroll: true });
   }
   function positionMenu(match) {
     const rect = view.coordsAtPos(view.state.selection.from);
-    const left = match[0].startsWith('/') && !match.index ? view.dom.getBoundingClientRect().left : rect.left;
+    const left = match[0] && !match.index ? view.dom.getBoundingClientRect().left : rect.left;
     menu.style.left = Math.max(6, Math.min(left, innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.max(6, rect.bottom + menu.offsetHeight + 12 > innerHeight
       ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
@@ -345,20 +378,11 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
       if (menu.hidden || event.isComposing) return false;
       if (event.key === 'Escape') { dismiss(); return true; }
       if (!picker.dom.hidden) return picker.keydown(event.key);
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        if (selected >= 0) choose(matches[selected]);
-        return true;
-      }
-      if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return false;
-      if (selected < 0) return true;
-      do {
-        selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
-      } while (matches[selected][3] === 'disabled');
-      showMenu();
-      return true;
+      return menuKey(event.key);
     },
     handleDOMEvents: {
       blur() {
+        if (!linkSearch.hidden) return;
         resetPicker(); adding = false; menu.hidden = true; save();
       },
       focus() { requestAnimationFrame(() => { if (!view.isDestroyed) showMenu(); }); },
@@ -374,6 +398,20 @@ window.WikiEditor = function mount(root, source, { change, save, pages, page, mo
       if (view.state.doc !== previousDoc && !tr.getMeta('movedTo')) change(write(view.state.doc), !menu.hidden);
     },
   });
+  function menuKey(key) {
+    if (key === 'Enter' || key === 'Tab') {
+      if (key === 'Tab' && !matches.length) return false;
+      if (matches[selected]) choose(matches[selected]);
+      return true;
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(key)) return false;
+    if (selected < 0 || !matches.length) return true;
+    do {
+      selected = (selected + (key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+    } while (matches[selected][3] === 'disabled');
+    showMenu();
+    return true;
+  }
   const row = document.createElement('div');
   row.className = 'wiki-add-row';
   const add = document.createElement('button');

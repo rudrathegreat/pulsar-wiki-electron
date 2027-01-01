@@ -669,4 +669,8 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Made the [Move to search box](../editor/block-controls.mjs) take focus when the submenu opens on hover. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records automatic search focus in the Move to submenu.
+| 2027-01-01 | Wiki editor | Added an [automatically focused search box](../editor/wiki-editor.js) to the Wiki link command and kept inline link completion available. |
+
+| 2027-01-01 | Wiki editor | Unified the [wiki link search menu](../editor/wiki-editor.js) for `/link` and `[[` while preserving manual completion with `]]`. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the shared wiki link search menu.

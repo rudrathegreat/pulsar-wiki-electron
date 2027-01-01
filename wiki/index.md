@@ -210,4 +210,6 @@ The [block menu](../public/style.css) highlights the focused option as you move 
 
 Use the [× in the search box](../public/style.css) to clear the filter and show all destinations again.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update explains automatic search focus in the Move to submenu.
+Type `[[` or choose [**Wiki link**](../editor/wiki-editor.js) from the `/link` results. Both open the same search box with the cursor ready for a page name. Use the arrow keys to highlight a result and press Enter to insert the link, or press Escape to return to the editor.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update describes both shortcuts for opening the same wiki link search box.
