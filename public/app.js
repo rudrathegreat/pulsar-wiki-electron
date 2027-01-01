@@ -522,12 +522,57 @@ function wikiAutosave(page, content, status) {
     return pending;
   }
   status.onclick = flush;
-  return { change, dirty, flush, content: () => draft };
+  async function move(destination, remaining, append) {
+    if ([page.toLowerCase(), 'log'].includes(destination.toLowerCase())) throw new Error('Choose another editable page.');
+    const snapshot = draft;
+    if (!await flush() || draft !== snapshot) throw new Error('Save your changes before moving this block.');
+    status.textContent = 'Moving…';
+    let failure;
+    pending = (async () => {
+      try {
+        const { content } = await api.getWikiPage(destination);
+        const updated = append(content);
+        try {
+          await api.saveWikiPage(destination, updated, content);
+        } catch (error) {
+          const latest = await api.getWikiPage(destination).catch(() => null);
+          if (!latest || latest.content === updated) {
+            throw new Error('The destination may already have a copy. Check it before retrying.');
+          }
+          throw error;
+        }
+        try {
+          await api.saveWikiPage(page, remaining, snapshot);
+        } catch (error) {
+          // A lost response can mean the source was saved. Never remove the only copy.
+          const latest = await api.getWikiPage(page).catch(() => null);
+          if (latest?.content !== remaining) {
+            if (latest?.content === snapshot) {
+              try { await api.saveWikiPage(destination, content, updated); }
+              catch { throw new Error('Check both pages before retrying. The destination may contain a copy.'); }
+              throw error;
+            }
+            throw new Error('The destination has a copy. Check both pages before retrying.');
+          }
+        }
+        base = draft = remaining;
+        status.textContent = 'Moved to ' + destination;
+        return true;
+      } catch (error) {
+        failure = error;
+        status.textContent = 'Move failed';
+        return false;
+      } finally { pending = null; }
+    })();
+    if (!await pending) throw failure;
+  }
+  return { change, dirty, flush, move, content: () => draft };
 }
 
 function mountWikiEditor(page, content, status) {
   const autosave = wikiAutosave(page, content, status);
   const editor = window.WikiEditor(dom.wikiBody, content, {
+    page, move: autosave.move,
     pages: () => state.wikiPages,
     change: autosave.change,
     save: autosave.flush,

@@ -49,6 +49,57 @@ function client(t) {
   return c;
 }
 
+test('moving flushes edits, saves the destination first and updates the autosave base', async t => {
+  const c = client(t);
+  await c.openPage('first');
+  c.editor.change('edited\n\nblock');
+  await c.editor.move('second', 'edited', text => text + '\n\nblock');
+  assert.deepEqual(c.pages, { first: 'edited', second: 'other\n\nblock' });
+  assert.deepEqual(c.writes.map(w => w[0]), ['first', 'second', 'first']);
+  assert.equal(c.state.inline.dirty(), false);
+  c.editor.change('next');
+  assert.ok(await c.state.inline.flush());
+  assert.equal(c.pages.first, 'next');
+});
+
+test('destination conflicts leave the original block in place', async t => {
+  const c = client(t);
+  await c.openPage('first');
+  await assert.rejects(c.editor.move('second', '', text => {
+    c.pages.second = 'concurrent edit';
+    return text + ' block';
+  }), /changed on disk/);
+  assert.equal(c.pages.second, 'concurrent edit');
+  assert.equal(c.pages.first, 'original\r\n');
+  assert.equal(c.state.inline.dirty(), false);
+});
+
+test('an ambiguous destination save warns about a copy and keeps the source', async t => {
+  const c = client(t);
+  await c.openPage('first');
+  const save = c.api.saveWikiPage;
+  c.api.saveWikiPage = async (...args) => { await save(...args); throw Error('lost response'); };
+  await assert.rejects(c.editor.move('second', '', text => text + ' block'), /already have a copy/);
+  assert.deepEqual(c.pages, { first: 'original\r\n', second: 'other block' });
+});
+
+test('a failed source save rolls back the destination unless the source was committed', async t => {
+  const c = client(t);
+  await c.openPage('first');
+  const save = c.api.saveWikiPage;
+  let commit = false;
+  c.api.saveWikiPage = async (...args) => {
+    if (args[0] !== 'first') return save(...args);
+    if (commit) await save(...args);
+    throw Error('lost response');
+  };
+  await assert.rejects(c.editor.move('second', '', text => text + ' block'), /lost response/);
+  assert.deepEqual(c.pages, { first: 'original\r\n', second: 'other' });
+  commit = true;
+  await c.editor.move('second', '', text => text + ' block');
+  assert.deepEqual(c.pages, { first: '', second: 'other block' });
+});
+
 test('inline edits save after a short pause and during continuous typing', async t => {
   const c = client(t);
   await c.openPage('first');

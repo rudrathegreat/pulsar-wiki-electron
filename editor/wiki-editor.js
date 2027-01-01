@@ -163,8 +163,17 @@ function decorations(state) {
   return spans.length ? DecorationSet.create(state.doc, spans) : null;
 }
 
-window.WikiEditor = function mount(root, source, { change, save, pages }) {
-  const { doc, write } = readPage(source);
+window.WikiEditor = function mount(root, source, { change, save, pages, page, move }) {
+  const { doc, write, blockMarkdown } = readPage(source);
+  const transfer = move && {
+    destinations: () => pages().map(p => p.name).filter(name =>
+      name.toLowerCase() !== page.toLowerCase() && name.toLowerCase() !== 'log').sort((a, b) => a.localeCompare(b)),
+    async send(name, block, tr) {
+      const markdown = blockMarkdown(block);
+      if (!markdown.trim()) throw new Error('This block is empty.');
+      await move(name, write(tr.doc), content => readPage(content).appendBlock(markdown));
+    },
+  };
   const menu = document.createElement('div');
   menu.className = 'wiki-slash';
   menu.hidden = true;
@@ -257,7 +266,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
   const view = new EditorView(root, {
     attributes: { class: 'md-body wiki-inline', 'aria-label': 'Wiki page', role: 'textbox', 'aria-multiline': 'true' },
     state: EditorState.create({ doc, plugins: [
-      history(), rules, codeHighlighting, inlineLanguage, blockControls(root, panel, openPicker),
+      history(), rules, codeHighlighting, inlineLanguage, blockControls(root, panel, openPicker, transfer),
       keymap({
         'Mod-s': () => { save(); return true; },
         'Mod-z': undo, 'Mod-y': redo, 'Mod-Shift-z': redo,
@@ -362,7 +371,7 @@ window.WikiEditor = function mount(root, source, { change, save, pages }) {
       view.updateState(view.state.apply(tr));
       selected = 0;
       showMenu();
-      if (view.state.doc !== previousDoc) change(write(view.state.doc), !menu.hidden);
+      if (view.state.doc !== previousDoc && !tr.getMeta('movedTo')) change(write(view.state.doc), !menu.hidden);
     },
   });
   const row = document.createElement('div');

@@ -71,6 +71,20 @@ test('turn into keeps every list item and skips nested structures', () => {
   assert.deepEqual(conversionOptions(readPage('---').doc.firstChild), []);
 });
 
+test('cross-page moves preserve original Markdown, line endings and final declarations', () => {
+  const note = '**AI declaration**: Keep this last.';
+  const raw = '* [[link]]\n* **second**';
+  const source = readPage('# Source\n\n' + raw + '\n\n' + note);
+  const state = EditorState.create({ doc: source.doc });
+  const markdown = source.blockMarkdown(state.doc.child(1));
+  assert.equal(markdown, raw);
+  assert.equal(source.write(deleteBlock(state, 1).doc), '# Source\n\n' + note);
+  assert.equal(readPage('# End\r\n\r\n' + note + '\r\n').appendBlock(markdown),
+    '# End\r\n\r\n* [[link]]\r\n* **second**\r\n\r\n' + note + '\r\n');
+  assert.equal(readPage('').appendBlock(markdown), raw);
+  assert.equal(readPage('Notes\n').appendBlock(markdown), 'Notes\n\n' + raw + '\n');
+});
+
 test('moving a block preserves inline formatting, caret and undo history', () => {
   const source = 'With **bold** and `code`\n\n> Quote\n\nLast';
   const { doc, write } = readPage(source);

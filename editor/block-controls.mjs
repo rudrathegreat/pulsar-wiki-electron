@@ -37,7 +37,79 @@ export function moveBlock(state, index, gap) {
   return tr.setSelection(Selection.near(tr.doc.resolve(to)));
 }
 
-export function blockControls(root, panel, openPicker) {
+function pagePicker(root, view, transfer) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'source-action-dialog wiki-move-dialog';
+  dialog.setAttribute('aria-label', 'Move to');
+  dialog.innerHTML = `<h3>Move to</h3>
+    <input type="search" aria-label="Search wiki pages" placeholder="Search wiki pages…" autocomplete="off">
+    <div class="wiki-move-pages"></div>
+    <p role="status"></p><button type="button" class="btn">Cancel</button>`;
+  const [, search, list, message, cancel] = dialog.children;
+  root.append(dialog);
+  let busy = false;
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = e => { if (busy) e.preventDefault(); };
+  dialog.onclose = () => { if (!view.isDestroyed) view.focus(); };
+  dialog.onkeydown = e => {
+    if (busy || e.isComposing) return;
+    if (e.key === 'Enter' && e.target === search) {
+      e.preventDefault();
+      list.firstElementChild?.click();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const down = e.key === 'ArrowDown';
+      const next = e.target === search ? (down ? list.firstElementChild : list.lastElementChild)
+        : down ? e.target.nextElementSibling : e.target.previousElementSibling;
+      (next || search).focus();
+    }
+  };
+  function open(index) {
+    const doc = view.state.doc;
+    const names = transfer.destinations();
+    async function send(name) {
+      if (busy) return;
+      if (view.state.doc !== doc) {
+        message.textContent = 'The page changed. Close this window and select the block again.';
+        return;
+      }
+      busy = search.disabled = cancel.disabled = list.inert = true;
+      message.textContent = 'Moving to ' + name + '…';
+      try {
+        const tr = deleteBlock(view.state, index).setMeta('addToHistory', false).setMeta('movedTo', name);
+        await transfer.send(name, doc.child(index), tr);
+        if (view.isDestroyed) return;
+        view.dispatch(tr);
+        dialog.close();
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        busy = search.disabled = cancel.disabled = list.inert = false;
+      }
+    }
+    search.value = '';
+    search.oninput = () => {
+      const normalize = s => s.toLowerCase().replace(/[-_]+/g, ' ');
+      const query = normalize(search.value.trim());
+      list.replaceChildren(...names.filter(name => normalize(name).includes(query)).map(name => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = name;
+        item.onclick = () => send(name);
+        return item;
+      }));
+      list.scrollTop = 0;
+      message.textContent = list.childElementCount ? 'Select a page to move this block to its end.'
+        : names.length ? 'No matching pages.' : 'No other editable pages.';
+    };
+    search.oninput();
+    dialog.showModal();
+    search.focus();
+  }
+  return { open, destroy: () => dialog.remove() };
+}
+
+export function blockControls(root, panel, openPicker, transfer) {
   return new Plugin({ view(view) {
     // Keep the controls outside contenteditable, including for tables and code.
     const layer = document.createElement('div');
@@ -50,6 +122,7 @@ export function blockControls(root, panel, openPicker) {
     const events = new AbortController();
     const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
     const blocks = view.dom.children;
+    const picker = transfer && pagePicker(root, view, transfer);
     let hovered, drag, frame, trigger;
     const menu = document.createElement('div');
     menu.className = 'wiki-block-menu';
@@ -58,9 +131,10 @@ export function blockControls(root, panel, openPicker) {
     menu.setAttribute('aria-label', 'Block actions');
     menu.innerHTML = `<button type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Turn into<span aria-hidden="true">›</span></button>
       <button type="button" role="menuitem">Duplicate</button>
+      <button type="button" role="menuitem" aria-haspopup="dialog">Move to</button>
       <button type="button" role="menuitem">Delete</button>
       <div class="wiki-block-menu wiki-turn-into" role="menu" aria-label="Turn into" hidden></div>`;
-    const [turn, duplicate, remove, submenu] = menu.children;
+    const [turn, duplicate, moveTo, remove, submenu] = menu.children;
     root.append(menu);
     function hideTypes() {
       submenu.hidden = true;
@@ -77,7 +151,7 @@ export function blockControls(root, panel, openPicker) {
     }
     turn.onpointerenter = e => { if (e.pointerType === 'mouse') showTypes(false); };
     turn.onclick = () => showTypes(true);
-    duplicate.onpointerenter = remove.onpointerenter = hideTypes;
+    duplicate.onpointerenter = moveTo.onpointerenter = remove.onpointerenter = hideTypes;
     function dismiss() {
       if (!trigger) return;
       trigger.setAttribute('aria-expanded', 'false');
@@ -98,6 +172,13 @@ export function blockControls(root, panel, openPicker) {
         view.focus();
       }
       duplicate.onclick = () => apply(duplicateBlock);
+      const block = view.state.doc.child(index);
+      moveTo.hidden = !picker || (block.isTextblock && !block.content.size) ||
+        (block.type.name === 'paragraph' && /^AI declaration:/i.test(block.textContent));
+      moveTo.onclick = () => {
+        dismiss();
+        picker.open(index);
+      };
       remove.onclick = () => apply(deleteBlock);
       submenu.replaceChildren(...options.map(({ icon, label, selected, convert }) => {
         const item = document.createElement('button');
@@ -288,6 +369,7 @@ export function blockControls(root, panel, openPicker) {
         cancelAnimationFrame(frame);
         events.abort();
         observer.disconnect();
+        picker?.destroy();
         menu.remove();
         layer.remove();
       },

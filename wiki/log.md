@@ -659,4 +659,6 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Matched [block menu spacing and focus highlights](../public/style.css) to the other dropdowns. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the block menu styling change.
+| 2027-01-01 | Wiki editor | Added a [searchable page picker](../editor/block-controls.mjs) to move blocks between pages and [tested save conflicts and recovery](../test/wiki-autosave.test.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the new Move to action and its save tests.

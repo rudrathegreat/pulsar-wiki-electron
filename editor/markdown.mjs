@@ -367,6 +367,15 @@ export function readPage(source) {
   const placeholder = schema.nodes.paragraph.create();
   let doc = schema.nodes.doc.create(null, blocks);
   if (contentEnd(doc) === doc.content.size) doc = schema.nodes.doc.create(null, [...blocks, placeholder]);
+  function blockMarkdown(block) {
+    return original.get(block)?.raw ?? serializer.serialize(schema.nodes.doc.create(null, block)).replace(/\n/g, eol);
+  }
+  function appendBlock(markdown) {
+    const declaration = contentEnd(doc) < doc.content.size ? original.get(doc.lastChild).raw : '';
+    const body = source.slice(0, source.length - suffix.length - declaration.length);
+    const separator = !body || body.endsWith(eol + eol) ? '' : body.endsWith(eol) ? eol : eol + eol;
+    return body + separator + markdown.replace(/\r?\n/g, eol) + (declaration ? eol + eol + declaration : '') + suffix;
+  }
   function write(current) {
     if (current.eq(doc)) return source;
     let text = prefix;
@@ -375,12 +384,12 @@ export function readPage(source) {
     current.forEach((block, offset, index) => {
       if (block === placeholder || (offset + block.nodeSize === end && block.type === schema.nodes.paragraph && !block.content.size)) return;
       const saved = original.get(block);
-      const value = saved ? saved.raw : serializer.serialize(schema.nodes.doc.create(null, block)).replace(/\n/g, eol);
+      const value = blockMarkdown(block);
       if (index) text += (previous && saved?.gap) || eol + eol;
       text += value;
       previous = saved;
     });
     return text + suffix;
   }
-  return { doc, write };
+  return { doc, write, blockMarkdown, appendBlock };
 }

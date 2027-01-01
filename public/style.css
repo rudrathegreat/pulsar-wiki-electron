@@ -1045,7 +1045,10 @@ body {
 .wiki-slash > button { order: 2; flex: none; }
 .wiki-slash button[hidden] { display: none; }
 .wiki-slash button:disabled { opacity: .45; cursor: not-allowed; }
-.wiki-slash button, .wiki-block-menu button, .source-select-option, .wiki-code-header option {
+.wiki-move-pages { max-height: min(40vh, 300px); overflow-y: auto; margin: 12px 0; }
+.wiki-move-pages button { text-align: left; overflow-wrap: anywhere; font-size: 14px !important; }
+.wiki-move-dialog > button { margin-top: 16px; }
+.wiki-slash button, .wiki-block-menu button, .wiki-move-pages button, .source-select-option, .wiki-code-header option {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
   border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
@@ -1053,6 +1056,7 @@ body {
 .wiki-code-header option + option { margin-top: 4px; }
 .wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true],
 .wiki-block-menu button:is(:hover, :focus-visible, [aria-expanded=true]),
+.wiki-move-pages button:is(:hover, :focus-visible),
 .source-select-option.is-active,
 .wiki-code-header option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 8%, transparent) !important;
