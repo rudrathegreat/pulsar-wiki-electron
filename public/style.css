@@ -1045,10 +1045,28 @@ body {
 .wiki-slash > button { order: 2; flex: none; }
 .wiki-slash button[hidden] { display: none; }
 .wiki-slash button:disabled { opacity: .45; cursor: not-allowed; }
-.wiki-move-pages { max-height: min(40vh, 300px); overflow-y: auto; margin: 12px 0; }
-.wiki-move-pages button { text-align: left; overflow-wrap: anywhere; font-size: 14px !important; }
-.wiki-move-dialog > button { margin-top: 16px; }
-.wiki-slash button, .wiki-block-menu button, .wiki-move-pages button, .source-select-option, .wiki-code-header option {
+.wiki-move-menu { width: min(280px, calc(100vw - 8px)); max-height: calc(100vh - 8px); }
+.wiki-move-menu:not([hidden]) { display: flex; flex-direction: column; gap: 5px; }
+.wiki-move-menu input {
+  flex: none; width: 100%; padding: 7px 8px; border: 0; border-radius: 5px;
+  font: inherit; color: inherit; background: var(--surface-3);
+}
+.wiki-move-menu input:focus {
+  outline: none; background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.wiki-move-menu input::-webkit-search-cancel-button {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  background-color: var(--text-1);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.wiki-move-menu [role=status] { padding: 5px 8px; overflow-wrap: anywhere; }
+.wiki-move-menu [role=status]:empty, .wiki-move-pages:empty { display: none; }
+.wiki-move-pages { max-height: min(40vh, 300px); padding-right: 5px; overflow-y: auto; overscroll-behavior: contain; }
+.wiki-move-pages button { text-align: left; overflow-wrap: anywhere; }
+.wiki-slash button, .wiki-block-menu button, .source-select-option, .wiki-code-header option {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
   border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
@@ -1056,7 +1074,6 @@ body {
 .wiki-code-header option + option { margin-top: 4px; }
 .wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true],
 .wiki-block-menu button:is(:hover, :focus-visible, [aria-expanded=true]),
-.wiki-move-pages button:is(:hover, :focus-visible),
 .source-select-option.is-active,
 .wiki-code-header option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 8%, transparent) !important;

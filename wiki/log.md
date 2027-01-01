@@ -661,4 +661,10 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Added a [searchable page picker](../editor/block-controls.mjs) to move blocks between pages and [tested save conflicts and recovery](../test/wiki-autosave.test.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the new Move to action and its save tests.
+| 2027-01-01 | Wiki editor | Replaced the Move to dialog with a [searchable submenu](../editor/block-controls.mjs) and [subtle focus highlights](../public/style.css). |
+
+| 2027-01-01 | Wiki editor | Added [5 px of space](../public/style.css) between page rows and the Move to scrollbar. |
+
+| 2027-01-01 | Wiki editor | Matched the [Move to search clear icon](../public/style.css) to the active theme’s text colour. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the theme colour change for the Move to search icon.

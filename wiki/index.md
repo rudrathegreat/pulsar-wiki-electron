@@ -202,10 +202,12 @@ Choose [**Turn into**](../editor/turn-into.mjs) to change a paragraph into a hea
 
 Choose **Duplicate** to put a copy below the block or **Delete** to remove it. You can [undo conversions, duplication and deletion](../test/wiki-editor.test.mjs).
 
-Choose [**Move to**](../editor/block-controls.mjs), search for another wiki page and select it. The editor [saves the block on that page](../public/app.js) above any final AI declaration, then removes it from the original page. To reverse a move, use **Move to** on the destination page.
+Open the [**Move to** submenu](../editor/block-controls.mjs) and use the search box at the top to find another wiki page. Select a page or press Enter to choose the first match. The editor [saves the block on that page](../public/app.js) above any final AI declaration, then removes it from the original page. To reverse a move, use **Move to** on the destination page.
 
 Drag the six dots until the [2px line](../public/style.css) marks where you want to drop the block. Lists, quotes and tables move as a unit. Inline content moves with its parent block.
 
-The [block menu](../public/style.css) highlights the focused option as you move with the arrow keys.
+The [block menu](../public/style.css) highlights the focused option as you move with the arrow keys. In **Move to**, a small gap separates the highlighted page from the scrollbar.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update explains how to move a block between wiki pages.
+Use the [× in the search box](../public/style.css) to clear the filter and show all destinations again.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update explains how to clear the Move to search filter.
