@@ -196,8 +196,14 @@ With the caret immediately after inline math or code, press **Left Arrow** to [r
 
 Use the [arrow keys](../editor/wiki-editor.js) to move across either edge of inline math or code. A [small gap](../public/style.css) separates the caret from the box when typing adds ordinary text.
 
-Hover over a block or place the caret inside it to reveal the [grey controls at its top left](../public/style.css). Click **+** to [insert a block below](../editor/wiki-editor.js). Click the [downward chevron](../editor/block-controls.mjs) and choose **Duplicate** to put a copy below the block or **Delete** to remove it. You can undo either action.
+Hover over a block or place the caret inside it to reveal the [grey controls at its top left](../public/style.css). Click **+** to [insert a block below](../editor/wiki-editor.js). Click the [downward chevron](../editor/block-controls.mjs) to open the block menu.
+
+Choose [**Turn into**](../editor/turn-into.mjs) to change a paragraph into a heading, list, quote or callout while keeping its inline formatting. A checkmark shows the current type. Choose **Text** to return to a paragraph. Some blocks, including tables and nested lists, have no conversion menu.
+
+Choose **Duplicate** to put a copy below the block or **Delete** to remove it. You can [undo conversions, duplication and deletion](../test/wiki-editor.test.mjs).
 
 Drag the six dots until the [2px line](../public/style.css) marks where you want to drop the block. Lists, quotes and tables move as a unit. Inline content moves with its parent block.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update identifies the downward chevron that opens the block menu.
+The [block menu](../public/style.css) highlights the focused option as you move with the arrow keys.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update describes keyboard focus in the block menu.

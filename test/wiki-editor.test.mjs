@@ -4,6 +4,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { splitBlock } from 'prosemirror-commands';
 import { history, undo } from 'prosemirror-history';
 import { addBelow, deleteBlock, duplicateBlock, moveBlock } from '../editor/block-controls.mjs';
+import { conversionOptions } from '../editor/turn-into.mjs';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, exitMathBlock,
@@ -41,6 +42,33 @@ test('deleting the only block leaves an editable paragraph', () => {
   const cleared = state.apply(deleteBlock(state, 0));
   assert.equal(cleared.doc.firstChild.type, schema.nodes.paragraph);
   assert.equal(cleared.tr.insertText('New').doc.textContent, 'New');
+});
+
+test('turn into preserves formatted text and links through Markdown and undo', () => {
+  const source = 'Before\n\n**Pulse** [[pulsar]]\n\nAfter';
+  const { doc, write } = readPage(source);
+  const state = EditorState.create({ doc, plugins: [history()] });
+  const options = conversionOptions(doc.child(1));
+  assert.equal(options.find(o => o.selected).label, 'Text');
+  for (const option of options.filter(o => !o.selected)) {
+    const changed = state.apply(option.convert(state, 1));
+    const saved = write(changed.doc);
+    if (option.label === 'Heading 2') assert.equal(saved, source.replace('**Pulse', '## **Pulse'));
+    const reopened = readPage(saved);
+    const types = conversionOptions(reopened.doc.child(1));
+    assert.equal(types.find(o => o.selected)?.label, option.label);
+    const back = types.find(o => o.label === 'Text').convert(EditorState.create({ doc: reopened.doc }), 1);
+    assert.equal(reopened.write(back.doc), source);
+    assert.ok(undo(changed, tr => assert.ok(tr.doc.eq(doc))));
+  }
+});
+
+test('turn into keeps every list item and skips nested structures', () => {
+  const { doc, write } = readPage('- First\n- **Second**');
+  const numbered = conversionOptions(doc.firstChild).find(o => o.label === 'Numbered list');
+  assert.equal(write(numbered.convert(EditorState.create({ doc }), 0).doc), '1. First\n2. **Second**');
+  assert.deepEqual(conversionOptions(readPage('- First\n  - Nested').doc.firstChild), []);
+  assert.deepEqual(conversionOptions(readPage('---').doc.firstChild), []);
 });
 
 test('moving a block preserves inline formatting, caret and undo history', () => {

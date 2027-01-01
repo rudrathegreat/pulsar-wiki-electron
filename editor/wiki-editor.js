@@ -13,20 +13,12 @@ import { createTable, isCell, moveCell, tablePicker, tableView } from './tables.
 import { codeBlockView, codeHighlighting } from './code-block.mjs';
 import { inlineLanguage } from './inline-language.mjs';
 import './code-block.css';
+import { textBlocks } from './turn-into.mjs';
 import { blockControls } from './block-controls.mjs';
 
 const n = schema.nodes;
-// The first search alias is also the displayed slash shortcut.
 const commands = [
-  ['T', 'Text', 'text paragraph', 'paragraph'],
-  ['H1', 'Heading 1', 'h1 title', 'heading', 1],
-  ['H2', 'Heading 2', 'h2 subtitle', 'heading', 2],
-  ['H3', 'Heading 3', 'h3', 'heading', 3],
-  ['•', 'Bulleted list', 'bullet ul bullets unordered', 'bullet_list'],
-  ['1.', 'Numbered list', 'ol ordered', 'ordered_list'],
-  ['☐', 'To-do list', 'todo task checkbox checklist', 'task'],
-  ['❝', 'Quote', 'quote blockquote', 'blockquote'],
-  ['ⓘ', 'Callout', 'callout note box', 'blockquote', true],
+  ...textBlocks,
   ['✦', 'AI', 'ai', 'disabled'],
   ['—', 'Divider', 'hr rule', 'horizontal_rule'],
   ['<>', 'Code block', 'code fence', 'code_block'],

@@ -988,6 +988,16 @@ body {
   width: 140px;
   font-size: 14px;
 }
+.wiki-block-menu button[hidden] { display: none; }
+.wiki-block-menu button > span { margin-left: auto; font-size: 18px; line-height: 1; }
+/* Menu rows use the dropdown highlight instead of the global button focus ring. */
+.wiki-block-menu button:focus-visible { outline: none; }
+@media (forced-colors: active) {
+  .wiki-block-menu button:focus-visible { outline: 1px solid Highlight; outline-offset: -1px; }
+}
+.wiki-turn-into { width: 194px; max-height: calc(100vh - 8px); overflow-y: auto; }
+.wiki-turn-into b { width: 22px; text-align: center; color: var(--text-1); opacity: .7; }
+.wiki-turn-into [aria-checked=true]::after { content: '✓'; margin-left: auto; }
 .wiki-slash, .wiki-block-menu, .source-select-menu {
   padding: 5px;
   border: 1px solid var(--border);
@@ -1039,10 +1049,10 @@ body {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
   border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.wiki-slash button + button, .source-select-option + .source-select-option,
+.wiki-slash button + button, .wiki-block-menu button + button, .source-select-option + .source-select-option,
 .wiki-code-header option + option { margin-top: 4px; }
 .wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true],
-.wiki-block-menu button:is(:hover, :focus-visible),
+.wiki-block-menu button:is(:hover, :focus-visible, [aria-expanded=true]),
 .source-select-option.is-active,
 .wiki-code-header option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 8%, transparent) !important;

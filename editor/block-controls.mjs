@@ -1,5 +1,6 @@
 import { Plugin, Selection, TextSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
+import { conversionOptions } from './turn-into.mjs';
 
 export function addBelow(state, index) {
   const at = state.doc.resolve(0).posAtIndex(index + 1);
@@ -55,13 +56,33 @@ export function blockControls(root, panel, openPicker) {
     menu.hidden = true;
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', 'Block actions');
-    menu.innerHTML = `<button type="button" role="menuitem">Duplicate</button>
-      <button type="button" role="menuitem">Delete</button>`;
+    menu.innerHTML = `<button type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false">Turn into<span aria-hidden="true">›</span></button>
+      <button type="button" role="menuitem">Duplicate</button>
+      <button type="button" role="menuitem">Delete</button>
+      <div class="wiki-block-menu wiki-turn-into" role="menu" aria-label="Turn into" hidden></div>`;
+    const [turn, duplicate, remove, submenu] = menu.children;
     root.append(menu);
+    function hideTypes() {
+      submenu.hidden = true;
+      turn.setAttribute('aria-expanded', 'false');
+    }
+    function showTypes(focus) {
+      submenu.hidden = false;
+      turn.setAttribute('aria-expanded', 'true');
+      const rect = menu.getBoundingClientRect();
+      const left = rect.right + submenu.offsetWidth < innerWidth ? rect.right : rect.left - submenu.offsetWidth;
+      submenu.style.left = Math.max(4, left) + 'px';
+      submenu.style.top = Math.max(4, Math.min(rect.top, innerHeight - submenu.offsetHeight - 4)) + 'px';
+      if (focus) submenu.firstElementChild.focus({ preventScroll: true });
+    }
+    turn.onpointerenter = e => { if (e.pointerType === 'mouse') showTypes(false); };
+    turn.onclick = () => showTypes(true);
+    duplicate.onpointerenter = remove.onpointerenter = hideTypes;
     function dismiss() {
       if (!trigger) return;
       trigger.setAttribute('aria-expanded', 'false');
       trigger = null;
+      hideTypes();
       menu.hidden = true;
       update();
     }
@@ -69,31 +90,59 @@ export function blockControls(root, panel, openPicker) {
       if (trigger === button) return dismiss();
       dismiss();
       trigger = button;
+      const options = conversionOptions(view.state.doc.child(index));
+      turn.hidden = !options.length;
+      function apply(action) {
+        dismiss();
+        view.dispatch(action(view.state, index).scrollIntoView());
+        view.focus();
+      }
+      duplicate.onclick = () => apply(duplicateBlock);
+      remove.onclick = () => apply(deleteBlock);
+      submenu.replaceChildren(...options.map(({ icon, label, selected, convert }) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.setAttribute('role', 'menuitemradio');
+        item.setAttribute('aria-checked', String(selected));
+        const symbol = document.createElement('b');
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.textContent = icon;
+        item.append(symbol, label);
+        item.onclick = () => {
+          if (!selected) return apply(convert);
+          dismiss();
+          view.focus();
+        };
+        return item;
+      }));
       button.setAttribute('aria-expanded', 'true');
       menu.hidden = false;
       const rect = button.getBoundingClientRect();
       menu.style.left = Math.max(4, Math.min(rect.left, innerWidth - menu.offsetWidth - 4)) + 'px';
       menu.style.top = (rect.bottom + menu.offsetHeight + 8 > innerHeight
         ? rect.top - menu.offsetHeight - 4 : rect.bottom + 4) + 'px';
-      menu.onclick = e => {
-        const item = e.target.closest('button');
-        if (!item) return;
-        const action = item === menu.firstElementChild ? duplicateBlock : deleteBlock;
-        dismiss();
-        view.dispatch(action(view.state, index).scrollIntoView());
-        view.focus();
-      };
-      menu.firstElementChild.focus({ preventScroll: true });
+      (turn.hidden ? duplicate : turn).focus({ preventScroll: true });
     }
     menu.onkeydown = e => {
-      if (e.key === 'Escape') {
+      if (e.key === 'ArrowRight' && e.target === turn) {
+        e.preventDefault();
+        showTypes(true);
+      } else if (!submenu.hidden && ['ArrowLeft', 'Escape'].includes(e.key)) {
+        e.preventDefault();
+        hideTypes();
+        turn.focus();
+      } else if (e.key === 'Escape') {
         e.preventDefault();
         trigger.focus({ preventScroll: true });
         dismiss();
       } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
         e.preventDefault();
-        const first = e.key === 'Home' || (e.key !== 'End' && e.target === menu.lastElementChild);
-        (first ? menu.firstElementChild : menu.lastElementChild).focus();
+        const parent = e.target.parentElement;
+        if (parent === menu) hideTypes();
+        const items = [...parent.querySelectorAll(':scope > button:not([hidden])')];
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        const next = (items.indexOf(e.target) + step + items.length) % items.length;
+        items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : next].focus();
       }
     };
     function outside(e) {

@@ -655,4 +655,8 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Replaced the [block menu’s three dots](../editor/block-controls.mjs) with a downward chevron. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the new block menu icon.
+| 2027-01-01 | Wiki editor | Added the [Turn into submenu](../editor/block-controls.mjs) for [text block conversions](../editor/turn-into.mjs) and [tested Markdown round trips and undo](../test/wiki-editor.test.mjs). |
+
+| 2027-01-01 | Wiki editor | Matched [block menu spacing and focus highlights](../public/style.css) to the other dropdowns. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the block menu styling change.
