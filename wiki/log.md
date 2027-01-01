@@ -651,4 +651,8 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Set the [drop line](../public/style.css) to 2px and used the active theme’s border colour. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the revised drop line width and colour.
+| 2027-01-01 | Wiki editor | Added a [block menu](../editor/block-controls.mjs) between the add and move controls and [tested duplication, deletion and undo](../test/wiki-editor.test.mjs). |
+
+| 2027-01-01 | Wiki editor | Replaced the [block menu’s three dots](../editor/block-controls.mjs) with a downward chevron. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the new block menu icon.

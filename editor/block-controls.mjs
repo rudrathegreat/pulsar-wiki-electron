@@ -7,6 +7,18 @@ export function addBelow(state, index) {
   return tr.setSelection(TextSelection.create(tr.doc, at + 1));
 }
 
+export function duplicateBlock(state, index) {
+  const at = state.doc.resolve(0).posAtIndex(index + 1);
+  const tr = closeHistory(state.tr).insert(at, state.doc.child(index));
+  return tr.setSelection(Selection.near(tr.doc.resolve(at)));
+}
+
+export function deleteBlock(state, index) {
+  const from = state.doc.resolve(0).posAtIndex(index);
+  const tr = closeHistory(state.tr).delete(from, from + state.doc.child(index).nodeSize);
+  return tr.setSelection(Selection.near(tr.doc.resolve(from)));
+}
+
 // A gap is a document child boundary in the original, pre-move document.
 export function moveBlock(state, index, gap) {
   if (gap === index || gap === index + 1) return null;
@@ -37,22 +49,80 @@ export function blockControls(root, panel, openPicker) {
     const events = new AbortController();
     const on = (el, type, fn) => el.addEventListener(type, fn, { signal: events.signal });
     const blocks = view.dom.children;
-    let hovered, drag, frame;
+    let hovered, drag, frame, trigger;
+    const menu = document.createElement('div');
+    menu.className = 'wiki-block-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Block actions');
+    menu.innerHTML = `<button type="button" role="menuitem">Duplicate</button>
+      <button type="button" role="menuitem">Delete</button>`;
+    root.append(menu);
+    function dismiss() {
+      if (!trigger) return;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger = null;
+      menu.hidden = true;
+      update();
+    }
+    function showActions(button, index) {
+      if (trigger === button) return dismiss();
+      dismiss();
+      trigger = button;
+      button.setAttribute('aria-expanded', 'true');
+      menu.hidden = false;
+      const rect = button.getBoundingClientRect();
+      menu.style.left = Math.max(4, Math.min(rect.left, innerWidth - menu.offsetWidth - 4)) + 'px';
+      menu.style.top = (rect.bottom + menu.offsetHeight + 8 > innerHeight
+        ? rect.top - menu.offsetHeight - 4 : rect.bottom + 4) + 'px';
+      menu.onclick = e => {
+        const item = e.target.closest('button');
+        if (!item) return;
+        const action = item === menu.firstElementChild ? duplicateBlock : deleteBlock;
+        dismiss();
+        view.dispatch(action(view.state, index).scrollIntoView());
+        view.focus();
+      };
+      menu.firstElementChild.focus({ preventScroll: true });
+    }
+    menu.onkeydown = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        trigger.focus({ preventScroll: true });
+        dismiss();
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault();
+        const first = e.key === 'Home' || (e.key !== 'End' && e.target === menu.lastElementChild);
+        (first ? menu.firstElementChild : menu.lastElementChild).focus();
+      }
+    };
+    function outside(e) {
+      if (trigger && !trigger.contains(e.target) && !menu.contains(e.target)) dismiss();
+    }
+    on(document, 'pointerdown', outside);
+    on(document, 'focusin', outside);
+    on(panel, 'scroll', dismiss);
+    on(window, 'resize', dismiss);
+    on(window, 'blur', dismiss);
     function toolbar() {
       const bar = document.createElement('div');
       bar.className = 'wiki-block-tools';
       bar.innerHTML = `<button type="button" aria-label="Add block below" title="Add block below" aria-haspopup="listbox">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M8 2v12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button><button type="button" aria-label="Block actions" title="Block actions" aria-haspopup="menu" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button><button type="button" aria-label="Move block" title="Drag to move, or use the up and down arrows">
         <svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">
         <circle cx="5" cy="4" r="1.5"/><circle cx="11" cy="4" r="1.5"/>
         <circle cx="5" cy="9" r="1.5"/><circle cx="11" cy="9" r="1.5"/>
         <circle cx="5" cy="14" r="1.5"/><circle cx="11" cy="14" r="1.5"/></svg></button>`;
       layer.append(bar);
-      const [add, grip] = bar.children;
+      const [add, actions, grip] = bar.children;
       const index = () => Array.prototype.indexOf.call(blocks, bar.block);
       bar.onmousedown = e => e.preventDefault();
       add.onclick = () => openPicker(addBelow(view.state, index()));
+      actions.onclick = () => showActions(actions, index());
       grip.onkeydown = e => {
         if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
         e.preventDefault();
@@ -138,13 +208,13 @@ export function blockControls(root, panel, openPicker) {
       }
     }
     function update() {
-      if (drag) return;
+      if (drag || trigger) return;
       const focused = document.activeElement;
       const current = view.hasFocus() || active.contains(focused)
         ? blocks[view.state.selection.$head.index(0)] : focused?.closest('.wiki-inline > *');
       if (hovered?.parentNode !== view.dom) hovered = null;
       place(active, current);
-      place(hover, hovered !== current && hovered);
+      place(hover, hover.contains(focused) ? hover.block : hovered !== current && hovered);
     }
     on(panel, 'pointerover', e => {
       if (drag || hover.contains(e.target)) return;
@@ -161,6 +231,7 @@ export function blockControls(root, panel, openPicker) {
     update();
     return {
       update(view, previous) {
+        if (previous.doc !== view.state.doc) dismiss();
         if (drag && previous.doc !== view.state.doc) cancel();
         update();
       },
@@ -168,6 +239,7 @@ export function blockControls(root, panel, openPicker) {
         cancelAnimationFrame(frame);
         events.abort();
         observer.disconnect();
+        menu.remove();
         layer.remove();
       },
     };

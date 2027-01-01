@@ -820,7 +820,7 @@ body {
 }
 
 .wiki-page {
-  padding: 56px 48px 40px;
+  padding: 56px 48px 40px 72px;
   max-width: 900px;
   margin: 0 auto;
   width: 100%;
@@ -982,7 +982,13 @@ body {
 .wiki-slash {
   position: fixed; z-index: 150; width: min(320px, 95vw); max-height: min(325px, 44vh);
 }
-.wiki-slash, .source-select-menu {
+.wiki-block-menu {
+  position: fixed;
+  z-index: 150;
+  width: 140px;
+  font-size: 14px;
+}
+.wiki-slash, .wiki-block-menu, .source-select-menu {
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 9px; background: var(--sidebar-bg);
@@ -1029,13 +1035,14 @@ body {
 .wiki-slash > button { order: 2; flex: none; }
 .wiki-slash button[hidden] { display: none; }
 .wiki-slash button:disabled { opacity: .45; cursor: not-allowed; }
-.wiki-slash button, .source-select-option, .wiki-code-header option {
+.wiki-slash button, .wiki-block-menu button, .source-select-option, .wiki-code-header option {
   display: flex; align-items: center; gap: 10px; padding: 5px 8px; width: 100%;
   border: 0 !important; border-radius: 5px; font: inherit; cursor: pointer;
 }
 .wiki-slash button + button, .source-select-option + .source-select-option,
 .wiki-code-header option + option { margin-top: 4px; }
 .wiki-slash button:enabled:hover, .wiki-slash [aria-selected=true],
+.wiki-block-menu button:is(:hover, :focus-visible),
 .source-select-option.is-active,
 .wiki-code-header option:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 8%, transparent) !important;

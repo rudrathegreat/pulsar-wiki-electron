@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { splitBlock } from 'prosemirror-commands';
 import { history, undo } from 'prosemirror-history';
-import { addBelow, moveBlock } from '../editor/block-controls.mjs';
+import { addBelow, deleteBlock, duplicateBlock, moveBlock } from '../editor/block-controls.mjs';
 import { codeHighlighting, codeTitle, withCodeTitle } from '../editor/code-block.mjs';
 import { createTable, extendTable } from '../editor/tables.mjs';
 import { readPage, schema, selectAppendParagraph, exitMathBlock,
@@ -17,6 +17,30 @@ test('add below inserts a focused paragraph after the entire list', () => {
   assert.equal(added.selection.$from.parent, added.doc.child(1));
   assert.equal(added.doc.child(1).type, schema.nodes.paragraph);
   assert.equal(write(added.tr.insertText('Here').doc), '- one\n- two\n\nHere\n\nNext');
+});
+
+test('duplicate and delete act on the target block and undo independently', () => {
+  const { doc, write } = readPage('First\n\n> **Quoted** text\n\nLast');
+  let state = EditorState.create({ doc, plugins: [history()] });
+  state = state.apply(duplicateBlock(state, 1));
+  const copied = state.doc;
+  assert.equal(write(copied), 'First\n\n> **Quoted** text\n\n> **Quoted** text\n\nLast');
+  assert.ok(copied.child(2).eq(doc.child(1)));
+  assert.equal(state.selection.$head.index(0), 2);
+  state = state.apply(deleteBlock(state, 3));
+  assert.equal(write(state.doc), 'First\n\n> **Quoted** text\n\n> **Quoted** text');
+  for (const expected of [copied, doc]) {
+    assert.ok(undo(state, tr => { state = state.apply(tr); }));
+    assert.ok(state.doc.eq(expected));
+  }
+});
+
+test('deleting the only block leaves an editable paragraph', () => {
+  const doc = schema.nodes.doc.create(null, readPage('# Title').doc.firstChild);
+  const state = EditorState.create({ doc });
+  const cleared = state.apply(deleteBlock(state, 0));
+  assert.equal(cleared.doc.firstChild.type, schema.nodes.paragraph);
+  assert.equal(cleared.tr.insertText('New').doc.textContent, 'New');
 });
 
 test('moving a block preserves inline formatting, caret and undo history', () => {
