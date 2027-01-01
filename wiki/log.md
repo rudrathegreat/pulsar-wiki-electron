@@ -647,4 +647,8 @@ All major updates to the wiki are recorded here.
 
 | 2026-12-31 | Wiki editor | Added [block insertion and drag handles](../editor/block-controls.mjs) in the [left margin](../public/style.css) and [tests for insertion, movement and undo](../test/wiki-editor.test.mjs). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2026-12-31. The update records the new block controls and their regression tests.
+| 2027-01-01 | Wiki editor | Muted the [block controls and drop line](../public/style.css) in both themes and reduced the line to one pixel. |
+
+| 2027-01-01 | Wiki editor | Set the [drop line](../public/style.css) to 2px and used the active theme’s border colour. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the revised drop line width and colour.
