@@ -104,7 +104,9 @@ test('inline edits save after a short pause and during continuous typing', async
   const c = client(t);
   await c.openPage('first');
   c.editor.change('one');
+  assert.equal(c.status.textContent, '');
   t.mock.timers.tick(150);
+  assert.equal(c.status.textContent, '');
   assert.equal(c.writes.length, 1);
   await c.state.inline.flush();
   for (let i = 0; i < 10; i++) {
@@ -114,7 +116,7 @@ test('inline edits save after a short pause and during continuous typing', async
   assert.equal(c.writes.length, 2);
   await c.state.inline.flush();
   assert.equal(c.pages.first, '9');
-  assert.equal(c.status.textContent, 'Saved');
+  assert.equal(c.status.textContent, '');
 });
 
 test('leaving Markdown immediately saves before reopening the same page', async t => {

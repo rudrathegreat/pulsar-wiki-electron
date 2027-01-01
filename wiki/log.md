@@ -673,4 +673,6 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Unified the [wiki link search menu](../editor/wiki-editor.js) for `/link` and `[[` while preserving manual completion with `]]`. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the shared wiki link search menu.
+| 2027-01-01 | Wiki editor | Removed routine [autosave messages](../public/app.js) and kept the retry prompt for failed saves. |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the removal of routine autosave messages.

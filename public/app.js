@@ -495,7 +495,7 @@ function wikiAutosave(page, content, status) {
     draft = value;
     clearTimeout(timer);
     if (pending) return; // The writer picks up the newest draft after each response.
-    status.textContent = dirty() ? 'Unsaved' : '';
+    status.textContent = '';
     if (!dirty() || choosing) return clearTimers();
     timer = setTimeout(flush, 150);
     deadline ??= setTimeout(flush, 1000);
@@ -504,7 +504,6 @@ function wikiAutosave(page, content, status) {
     clearTimers();
     if (pending) return pending;
     if (draft === base) return true;
-    status.textContent = 'Saving…';
     pending = (async () => {
       try {
         while (draft !== base) {
@@ -512,7 +511,7 @@ function wikiAutosave(page, content, status) {
           await api.saveWikiPage(page, snapshot, base);
           base = snapshot;
         }
-        status.textContent = 'Saved';
+        status.textContent = '';
         return true;
       } catch (error) {
         status.textContent = 'Unsaved · ' + error.message + ' Click to retry.';

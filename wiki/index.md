@@ -212,4 +212,6 @@ Use the [× in the search box](../public/style.css) to clear the filter and show
 
 Type `[[` or choose [**Wiki link**](../editor/wiki-editor.js) from the `/link` results. Both open the same search box with the cursor ready for a page name. Use the arrow keys to highlight a result and press Enter to insert the link, or press Escape to return to the editor.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update describes both shortcuts for opening the same wiki link search box.
+[Autosave](../public/app.js) runs silently. If a save fails, click the error message to retry.
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update explains how to retry a failed autosave.
