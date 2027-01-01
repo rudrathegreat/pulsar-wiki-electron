@@ -3,6 +3,21 @@
 const crypto = require('node:crypto');
 const { ChatGPTAuthError } = require('./chatgpt-auth');
 const { ProviderError, createProvider } = require('./providers');
+const { validPageName } = require('./wiki-tools');
+
+function wikiWriteFiles(args, result) {
+  const pages = result?.changedPages ?? (Array.isArray(args.changes)
+    ? args.changes.slice(0, 20).map(change => change?.name) : []);
+  const files = new Set();
+  for (const page of pages) {
+    if (typeof page !== 'string' || page.length > 255) continue;
+    const name = page.replace(/\.md$/i, '');
+    if (validPageName(name) && name !== 'log') files.add(name + '.md');
+  }
+  // The wiki tool appends the log automatically on successful writes.
+  if (result?.logUpdated ?? files.size > 0) files.add('log.md');
+  return [...files];
+}
 
 class AgentServiceError extends Error {
   constructor(message, code = 'agent-error') {
@@ -113,6 +128,11 @@ class AgentService {
           // Send only the small, displayable subject to the live client. Tool
           // arguments (particularly page contents) must not enter diagnostics.
           const args = event.args || {};
+          if (event.name === 'apply_wiki_changes') {
+            const files = wikiWriteFiles(args, event.result);
+            onTool?.(files.length ? { ...publicEvent, files } : publicEvent);
+            return;
+          }
           const subject = event.name === 'search_wiki' ? (args.query ?? args.q ?? args.search ?? args.searchQuery ?? args.search_term ?? args.term ?? args.keywords)
             : ['read_wiki_page', 'read_source'].includes(event.name)
               ? (args.name ?? args.page ?? args.pageName ?? args.fileName ?? args.filename ?? event.result?.name) : null;

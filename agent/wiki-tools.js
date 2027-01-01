@@ -331,4 +331,4 @@ class WikiTools {
   }
 }
 
-module.exports = { WikiTools, WikiToolError, TOOL_DEFINITIONS };
+module.exports = { WikiTools, WikiToolError, TOOL_DEFINITIONS, validPageName };

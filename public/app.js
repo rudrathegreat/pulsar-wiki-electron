@@ -3274,6 +3274,10 @@ function handleToolStatus(event) {
     aiTarget.activityOutput.appendChild(action.el);
   }
   if (event.subject) action.subject = stripEmoji(event.subject);
+  if (action.name === 'apply_wiki_changes') {
+    if (event.files?.length) action.subject = event.files.join(', ');
+    if (started) aiTarget.activity.querySelector('details').open = true;
+  }
   action.finished = !started;
   const labels = {
     read_wiki_page: ['Reading', 'Read', 'page'],
@@ -3281,7 +3285,7 @@ function handleToolStatus(event) {
     search_wiki: ['Searching the wiki for', 'Searched the wiki for', 'a term'],
     list_sources: ['Listing sources', 'Listed sources'],
     read_source: ['Reading source', 'Read source', 'document'],
-    apply_wiki_changes: ['Updating wiki pages', 'Updated wiki pages'],
+    apply_wiki_changes: ['Editing', 'Edited', 'wiki files'],
   };
   const [running, completed, fallback] = labels[action.name] || ['Working on the wiki', 'Worked on the wiki'];
   let subject = action.subject || fallback;
@@ -3289,6 +3293,13 @@ function handleToolStatus(event) {
   subject = fallback ? ' ' + subject : '';
   action.el.textContent = (event.status === 'failed' ? running + subject + ' failed' : (started ? running : completed) + subject) + (event.status === 'failed' && event.detail ? ': ' + stripEmoji(event.detail) : '');
   action.el.classList.toggle('is-failed', event.status === 'failed');
+  if (action.name === 'apply_wiki_changes') {
+    if (!action.subject && event.status === 'completed') {
+      action.el.textContent = 'Edit complete. Restart the PulsarWiki server to show filenames on future edits.';
+    }
+    const list = aiTarget.activityOutput;
+    list.scrollTop = list.scrollHeight;
+  }
   scrollChat();
 }
 

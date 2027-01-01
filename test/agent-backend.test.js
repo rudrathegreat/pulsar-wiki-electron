@@ -155,6 +155,13 @@ test('agent uses only ChatGPT OAuth configuration, streams, and keeps the instru
         input.onTool({ name: 'search_wiki', phase: 'completed' });
         input.onTool({ name: 'read_wiki_page', phase: 'started', args: { pageName: 'pulsar-timing', content: 'private content' } });
         input.onTool({ name: 'read_wiki_page', phase: 'completed', result: { name: 'pulsar-timing', content: 'private content' } });
+        input.onTool({ name: 'apply_wiki_changes', phase: 'started', args: {
+          changes: [{ name: 'psr-j1234+5678.md', content: 'private content' }, { name: 'index' }],
+          logSummary: 'private summary',
+        } });
+        input.onTool({ name: 'apply_wiki_changes', phase: 'completed', result: {
+          changedPages: ['psr-j1234+5678', 'index'], logUpdated: true,
+        } });
         input.onDelta?.('Hello');
         input.onDelta?.(' world');
         return { text: 'Hello world' };
@@ -178,6 +185,8 @@ test('agent uses only ChatGPT OAuth configuration, streams, and keeps the instru
     { name: 'search_wiki', status: 'completed' },
     { name: 'read_wiki_page', status: 'started', subject: 'pulsar-timing' },
     { name: 'read_wiki_page', status: 'completed', subject: 'pulsar-timing' },
+    { name: 'apply_wiki_changes', status: 'started', files: ['psr-j1234+5678.md', 'index.md', 'log.md'] },
+    { name: 'apply_wiki_changes', status: 'completed', files: ['psr-j1234+5678.md', 'index.md', 'log.md'] },
   ]);
   assert.deepEqual(adapterCalls[0].connection, { accessToken: 'oauth-access', model: 'subscription-model' });
   assert.equal(adapterCalls[0].input.model, 'subscription-model');

@@ -9,16 +9,22 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), '
 const start = source.indexOf('function handleToolStatus(event)');
 const code = source.slice(start, source.indexOf('\nfunction handleAiError', start));
 
-test('wiki activity shows one readable numbered item per action and updates its status', () => {
+function activityFixture() {
   const items = [];
-  const activity = { hidden: true };
+  const details = { open: false };
+  const activity = { hidden: true, querySelector: () => details };
+  const activityOutput = { appendChild: item => items.push(item), scrollHeight: 320 };
   const context = {
-    aiTarget: { activity, activityOutput: { appendChild: item => items.push(item) }, actions: [] },
-    document: { createElement: () => ({ textContent: '', classList: { toggle() {} } }) },
-    stripEmoji: value => String(value), scrollChat() {},
+    aiTarget: { activity, activityOutput, actions: [] },
+    document: { createElement: () => ({ classList: { toggle() {} } }) },
+    stripEmoji: String, scrollChat() {},
   };
-  vm.createContext(context);
-  vm.runInContext(code, context);
+  vm.runInNewContext(code, context);
+  return { context, items, activity, details, activityOutput };
+}
+
+test('wiki activity shows one readable numbered item per action and updates its status', () => {
+  const { context, items, activity } = activityFixture();
   context.handleToolStatus({ name: 'read_wiki_page', status: 'started', subject: 'pulsar-timing.md' });
   assert.equal(activity.hidden, false);
   assert.equal(items[0].textContent, 'Reading pulsar timing');
@@ -34,6 +40,64 @@ test('wiki activity shows one readable numbered item per action and updates its 
   context.handleToolStatus({ name: 'read_wiki_page', status: 'started' });
   context.handleToolStatus({ name: 'read_wiki_page', status: 'completed', subject: 'recovered-page' });
   assert.equal(items[3].textContent, 'Read recovered page');
+});
+
+test('wiki writes reveal filenames and retain them on completion or failure', () => {
+  const { context, items, details, activityOutput } = activityFixture();
+  const name = 'apply_wiki_changes';
+  const files = ['timing-noise.md', 'index.md', 'log.md'];
+  context.handleToolStatus({ name, status: 'started', files });
+  assert.equal(details.open, true);
+  assert.equal(activityOutput.scrollTop, 320);
+  assert.equal(items[0].textContent, 'Editing timing-noise.md, index.md, log.md');
+  context.handleToolStatus({ name, status: 'completed', files });
+  assert.equal(items[0].textContent, 'Edited timing-noise.md, index.md, log.md');
+  context.handleToolStatus({ name, status: 'started', files });
+  context.handleToolStatus({ name, status: 'failed', detail: 'Invalid sources' });
+  assert.equal(items.length, 2);
+  assert.equal(items[1].textContent, 'Editing timing-noise.md, index.md, log.md failed: Invalid sources');
+  context.handleToolStatus({ name, status: 'started' });
+  context.handleToolStatus({ name, status: 'completed' });
+  assert.match(items[2].textContent, /Restart the PulsarWiki server/);
+});
+
+test('a real wiki save sends filenames through chat to the activity row', async t => {
+  const { AgentService } = require('../agent/agent-service');
+  const { callTool } = require('../agent/providers');
+  const { ThreadStore } = require('../agent/thread-store');
+  const { WikiTools } = require('../agent/wiki-tools');
+  const rootDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wiki-activity-'));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const wikiDir = path.join(rootDir, 'wiki');
+  const rawDir = path.join(rootDir, 'raw');
+  const dataDir = path.join(rootDir, 'data');
+  for (const dir of [wikiDir, rawDir, dataDir]) fs.mkdirSync(dir);
+  const service = new AgentService({
+    instructions: 'Test wiki',
+    wikiTools: new WikiTools({ rootDir, wikiDir, rawDir, dataDir }),
+    threadStore: new ThreadStore({ dataDir }),
+    authService: { async inferenceConfig() { return { model: 'test' }; } },
+    providerFactory: () => ({
+      async runTurn({ executeTool, onTool }) {
+        await callTool(executeTool, onTool, 'apply_wiki_changes', {
+          changes: [{ name: 'timing.md', content: '# Timing' }, { name: 'index', content: '[[timing]]' }],
+          logSummary: 'Added timing',
+        });
+        return { text: 'Saved' };
+      },
+    }),
+  });
+  const { context, items } = activityFixture();
+  const labels = [];
+  await service.runTurn({
+    threadId: service.createThread('Test').id, text: 'Save timing',
+    onTool(event) {
+      context.handleToolStatus(JSON.parse(JSON.stringify(event)));
+      labels.push(items[0].textContent);
+    },
+  });
+  assert.deepEqual(fs.readdirSync(wikiDir).sort(), ['index.md', 'log.md', 'timing.md']);
+  assert.deepEqual(labels, ['Editing timing.md, index.md, log.md', 'Edited timing.md, index.md, log.md']);
 });
 
 test('chat errors preserve partial output and manual stops replace typing dots with a neutral notice', () => {
