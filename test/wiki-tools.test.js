@@ -162,3 +162,49 @@ test('wiki writes require an index update, preserve raw, append log, and roll ba
   );
   assert.equal(fs.existsSync(path.join(raw, 'raw-write.md')), false);
 });
+
+test('full reads preserve growing pages while AI reads remain paginated', async t => {
+  const { wiki, tools } = fixture(t);
+  for (const size of [11999, 12000, 24000, 24001, 120000, 1100000]) {
+    const content = 'x'.repeat(size - 4) + 'tail';
+    fs.writeFileSync(path.join(wiki, 'index.md'), content);
+    assert.equal(tools.readFullWikiPage('index').content, content);
+    assert.equal(tools.readWikiPage({ name: 'index' }).content.length, Math.min(size, 12000));
+    let result = '';
+    do {
+      const part = await tools.execute('read_wiki_page', { name: 'index', offset: result.length, maxChars: 2000000 });
+      assert.ok(part.content.length <= 24000 && part.content.length > 0);
+      result += part.content;
+      assert.equal(part.hasMore, result.length < size);
+    } while (result.length < size);
+    assert.equal(result, content);
+  }
+  assert.throws(() => tools.readFullWikiPage('../raw/paper'), { code: 'invalid-page-name' });
+});
+
+test('incomplete and stale reads cannot replace a page or partially commit a batch', async t => {
+  const { wiki, tools } = fixture(t);
+  const original = 'x'.repeat(30000) + 'tail';
+  const file = path.join(wiki, 'index.md');
+  fs.writeFileSync(file, original);
+  const reads = new Map();
+  const read = offset => tools.execute('read_wiki_page', { name: 'index', offset }, reads);
+  const save = content => tools.execute('apply_wiki_changes', {
+    changes: [{ name: 'new-page', content: 'new' }, { name: 'index', content }], logSummary: 'Update',
+  }, reads);
+  const first = await read(0);
+  await read(24000);
+  await assert.rejects(save(first.content), { code: 'incomplete-page' });
+  assert.throws(() => tools.applyWikiChanges({ changes: [first], logSummary: 'Update' }), { code: 'incomplete-page' });
+  assert.equal(tools.readFullWikiPage('index').content, original);
+  assert.equal(tools.readFullWikiPage('new-page').exists, false);
+  assert.equal(tools.readFullWikiPage('log').content, '# Wiki log\n');
+  await read(12000);
+  fs.writeFileSync(file, original.replace('tail', 'edit'));
+  await assert.rejects(save(original), { code: 'incomplete-page' });
+  await read(24000);
+  await read(0);
+  await read(12000);
+  await save(original.replace('tail', 'edit') + '\n- [[new-page]]');
+  assert.ok(tools.readFullWikiPage('index').content.endsWith('edit\n- [[new-page]]'));
+});

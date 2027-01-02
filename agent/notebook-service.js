@@ -56,8 +56,8 @@ class NotebookService {
         cells.push(cell);
       }
     } else if (input.kind === 'wiki') {
-      const page = this.wikiTools.readWikiPage({ name: input.page, maxChars: 1000000 });
-      if (!page.exists || page.hasMore) throw new NotebookError('The wiki page is missing or too large.');
+      const page = this.wikiTools.readFullWikiPage(input.page);
+      if (!page.exists) throw new NotebookError('The wiki page is missing.');
       const selection = input.text ? text(input.text, 20000) : '';
       if (selection && !page.content.replace(/\s+/g, ' ').includes(selection.replace(/\s+/g, ' '))) throw new NotebookError('The selection no longer matches the wiki Markdown. Add the page reference instead.');
       cells.push({ id: uuid(), cell_type: 'markdown', metadata: { pulsarwiki: { kind: 'wiki', page: page.name, content: page.content, hash: hash(page.content), capturedAt: new Date().toISOString() } }, source: `### ${page.name}\n\n${selection ? `${quote(selection)}\n\n` : ''}[${label(page.name)}](/wiki/${encodeURIComponent(page.name)})` });

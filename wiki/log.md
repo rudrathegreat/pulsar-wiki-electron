@@ -675,4 +675,6 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-01 | Wiki editor | Removed routine [autosave messages](../public/app.js) and kept the retry prompt for failed saves. |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-01. The update records the removal of routine autosave messages.
+| 2027-01-02 | Phase 1.2 | Separated [full wiki reads and AI excerpts](../agent/wiki-tools.js), guarded against incomplete replacements and tested [reading notes on large pages](../test/reading.test.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-02. The update records the changes to wiki reads and the large-page tests.

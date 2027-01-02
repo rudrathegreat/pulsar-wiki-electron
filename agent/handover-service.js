@@ -67,15 +67,8 @@ class HandoverService {
       if (JSON.stringify(bundle).length > MAX_EVIDENCE_CHARS) throw new AgentServiceError('The selected material is too large for one handover. Select a smaller set of files.', 'handover-selection-too-large');
     };
     for (const name of pages) {
-      // WikiTools reads are paginated; collect every page of the file ourselves.
-      let content = '';
-      let part;
-      do {
-        part = this.wikiTools.readWikiPage({ name, offset: content.length, maxChars: 24000 });
-        if (!part.exists) throw new AgentServiceError(`The selected wiki page ${name} is missing.`, 'handover-selection-stale');
-        content += part.content;
-        if (part.totalChars > MAX_EVIDENCE_CHARS || (part.hasMore && !part.content)) throw new AgentServiceError(`The wiki page ${name} is too large to read for this handover.`, 'handover-selection-too-large');
-      } while (part.hasMore);
+      const { exists, content } = this.wikiTools.readFullWikiPage(name);
+      if (!exists) throw new AgentServiceError(`The selected wiki page ${name} is missing.`, 'handover-selection-stale');
       add({ kind: 'wiki', name, content });
     }
     for (const name of sources) {

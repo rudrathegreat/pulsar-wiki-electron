@@ -1,9 +1,11 @@
 'use strict';
 
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { sourceLink, sourceLinker, validSourceList } = require('./source-links');
 
+const DEFAULT_READ_CHARS = 12000;
 const MAX_READ_CHARS = 24000;
 const MAX_SEARCH_RESULTS = 20;
 
@@ -23,7 +25,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: 'read_wiki_page',
-    description: 'Read a bounded excerpt from one wiki page. Pass the lowercase, hyphenated page name in name (for example, "pulsar-timing-array"). If the page does not exist, this returns exists: false; that is useful when creating a new page. Read wiki/index first when answering a question.',
+    description: 'Read a bounded excerpt from one wiki page. Before replacing a page, read all chunks in this turn. While hasMore is true, continue at offset plus the returned content length. Use maxChars 24000 for large pages. Pass the lowercase, hyphenated page name in name (for example, "pulsar-timing-array"). If the page does not exist, this returns exists: false; that is useful when creating a new page. Read wiki/index first when answering a question.',
     inputSchema: {
       type: 'object',
       properties: { name: { type: 'string' }, offset: { type: 'integer' }, maxChars: { type: 'integer' } },
@@ -106,9 +108,13 @@ function toolQuery(args) {
   return Array.isArray(value) ? value.join(' ') : value;
 }
 
+function pageRevision(content) {
+  return createHash('sha256').update(content).digest('hex');
+}
+
 function excerpt(content, offset, maxChars) {
   const start = clamp(offset, 0, content.length);
-  const length = clamp(maxChars, 12000, MAX_READ_CHARS);
+  const length = Math.max(1, clamp(maxChars, DEFAULT_READ_CHARS, MAX_READ_CHARS));
   return {
     offset: start,
     content: content.slice(start, start + length),
@@ -133,7 +139,7 @@ class WikiTools {
   }
 
   wikiPath(name) {
-    if (!validPageName(name)) throw new WikiToolError('Wiki page names must use lowercase letters, numbers, hyphens, and plus signs.', 'invalid-page-name');
+    if (typeof name !== 'string' || !validPageName(name)) throw new WikiToolError('Wiki page names must use lowercase letters, numbers, hyphens, and plus signs.', 'invalid-page-name');
     return path.join(this.wikiDir, `${name}.md`);
   }
 
@@ -151,14 +157,35 @@ class WikiTools {
       .sort();
   }
 
-  readWikiPage(args = {}) {
-    const { offset, maxChars } = args;
-    const page = String(toolPageName(args) || '').replace(/\.md$/i, '');
-    const filePath = this.wikiPath(page);
-    if (!this.fs.existsSync(filePath)) {
-      return { name: page, exists: false, offset: 0, content: '', hasMore: false, totalChars: 0 };
+  readFullWikiPage(name) {
+    const filePath = this.wikiPath(name);
+    try {
+      return { name, exists: true, content: this.fs.readFileSync(filePath, 'utf8') };
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { name, exists: false, content: '' };
     }
-    return { name: page, exists: true, ...excerpt(this.fs.readFileSync(filePath, 'utf8'), offset, maxChars) };
+  }
+
+  readWikiPage(args = {}, reads) {
+    const name = String(toolPageName(args) || '').replace(/\.md$/i, '');
+    const { exists, content } = this.readFullWikiPage(name);
+    const part = excerpt(content, args.offset, args.maxChars);
+    if (reads) {
+      // Count only ranges from the same revision, including out-of-order tool calls.
+      const revision = pageRevision(content);
+      const previous = reads.get(name);
+      const ranges = previous?.revision === revision ? previous.ranges : [];
+      ranges.push([part.offset, part.offset + part.content.length]);
+      ranges.sort((a, b) => a[0] - b[0]);
+      let covered = 0;
+      for (const [start, end] of ranges) {
+        if (start > covered) break;
+        covered = Math.max(covered, end);
+      }
+      reads.set(name, { revision, ranges, covered, exists });
+    }
+    return { name, exists, ...part };
   }
 
   searchWiki(args = {}) {
@@ -264,7 +291,7 @@ class WikiTools {
     return sourceLinker(this.listSources().map(source => source.name));
   }
 
-  applyWikiChanges({ changes, logSummary } = {}, { checkSources = false } = {}) {
+  applyWikiChanges({ changes, logSummary } = {}, { checkSources = false, reads } = {}) {
     if (!Array.isArray(changes) || !changes.length || changes.length > 20) throw new WikiToolError('Provide between one and twenty wiki changes.', 'invalid-changes');
     if (typeof logSummary !== 'string' || !logSummary.trim() || logSummary.length > 1000) {
       throw new WikiToolError('Provide a concise operation summary.', 'invalid-log-summary');
@@ -278,6 +305,9 @@ class WikiTools {
       if (names.has(name)) throw new WikiToolError('Each wiki page can be changed only once per operation.', 'duplicate-page');
       names.add(name);
       if (typeof change.content !== 'string' || change.content.length > 1024 * 1024) throw new WikiToolError('Invalid wiki page content.', 'invalid-content');
+      if (change.hasMore || change.offset > 0 || change.totalChars > change.content.length) {
+        throw new WikiToolError('Cannot save an incomplete excerpt of ' + name + '.', 'incomplete-page');
+      }
       const content = linkSources(change.content);
       if (content.length > 1024 * 1024) throw new WikiToolError('Page too large after linking sources.', 'invalid-content');
       return { name, content, filePath: this.wikiPath(name) };
@@ -290,6 +320,19 @@ class WikiTools {
     const originals = new Map([...prepared.map(change => change.filePath), logPath].map(filePath => [
       filePath, this.fs.existsSync(filePath) ? this.fs.readFileSync(filePath) : null,
     ]));
+    if (reads) {
+      for (const { name, filePath } of prepared) {
+        const original = originals.get(filePath);
+        const read = reads.get(name);
+        const length = original?.toString('utf8').length ?? 0;
+        const incomplete = read
+          ? read.exists !== (original !== null) || read.covered < length || read.revision !== pageRevision(original ?? '')
+          : length > DEFAULT_READ_CHARS;
+        if (incomplete) {
+          throw new WikiToolError('No changes saved. Read all of ' + name + ' in this turn before replacing it.', 'incomplete-page');
+        }
+      }
+    }
     if (checkSources) {
       for (const change of prepared) {
         if (!validSourceList(change.content, originals.get(change.filePath)?.toString('utf8') || '', sources)) {
@@ -318,14 +361,14 @@ class WikiTools {
     return { ok: true, changedPages: prepared.map(change => change.name), logUpdated: true };
   }
 
-  async execute(name, args) {
+  async execute(name, args, reads = new Map()) {
     switch (name) {
       case 'list_wiki_pages': return { pages: this.listWikiPages() };
-      case 'read_wiki_page': return this.readWikiPage(args);
+      case 'read_wiki_page': return this.readWikiPage(args, reads);
       case 'search_wiki': return this.searchWiki(args);
       case 'list_sources': return { sources: this.listSources() };
       case 'read_source': return this.readSource(args);
-      case 'apply_wiki_changes': return this.applyWikiChanges(args, { checkSources: true });
+      case 'apply_wiki_changes': return this.applyWikiChanges(args, { checkSources: true, reads });
       default: throw new WikiToolError('Unknown tool request.', 'unknown-tool');
     }
   }

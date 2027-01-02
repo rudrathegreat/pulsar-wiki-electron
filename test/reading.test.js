@@ -847,3 +847,31 @@ test('later concept updates preserve previously published provenance from other 
   assert.ok(published.includes(`/#reading/${first.documentId}/${first.id}?revision=1`)); assert.ok(published.includes(`/#reading/${second.documentId}/${second.id}?revision=1`));
   assert.ok(published.includes('**Sources**: [paper.txt](/#file/paper.txt), [other.txt](/#file/other.txt)'));
 });
+
+test('automatic notes preserve large destinations and indexes and find retries deep in the log', async t => {
+  const f = fixture(t);
+  const h = await highlight(f);
+  const append = (page, value) => fs.appendFileSync(f.wikiTools.wikiPath(page), value);
+  const read = page => f.wikiTools.readFullWikiPage(page).content;
+  const body = 'A long paragraph.\n'.repeat(7000);
+  append('timing', body + 'Destination end');
+  append('index', body + 'Index end');
+  append('log', body + 'Log end\n');
+  const response = '### Measurement\n\nTiming evidence [H:' + h.id + '] (source: paper.txt).';
+  f.service.providerFactory = () => ({ async runTurn(input) {
+    assert.ok(input.messages[0].text.includes('[Middle omitted]'));
+    assert.ok(input.messages[0].text.includes('Destination end'));
+    assert.ok(input.messages[0].text.length < 30000);
+    return { text: response };
+  } });
+  const task = await f.service.createTask({ action: 'wiki-note', targetPage: 'timing', highlightIds: [h.id] });
+  const result = await completed(f.service, task.id);
+  assert.equal(result.status, 'completed', result.error);
+  assert.ok(read('timing').includes('### Measurement'));
+  assert.ok(read('timing').includes(body + 'Destination end'));
+  assert.ok(read('index').includes(body + 'Index end'));
+  assert.ok(read('log').includes(body + 'Log end'));
+  const before = ['timing', 'index', 'log'].map(read);
+  assert.equal(f.service.saveWikiNote(f.store.get('tasks', task.id), response, 'test').alreadySaved, true);
+  assert.deepEqual(['timing', 'index', 'log'].map(read), before);
+});

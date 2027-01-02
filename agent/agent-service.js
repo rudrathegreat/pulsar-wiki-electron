@@ -112,6 +112,7 @@ class AgentService {
     try {
       connection = await this.authService.inferenceConfig();
       const adapter = this.providerFactory(connection);
+      const wikiReads = new Map();
       const allowedToolNames = Array.isArray(allowedTools) ? new Set(allowedTools) : null;
       const toolDefinitions = this.wikiTools.definitions().filter(tool => !allowedToolNames || allowedToolNames.has(tool.name));
       const result = await adapter.runTurn({
@@ -140,7 +141,7 @@ class AgentService {
         },
         executeTool: (name, args) => {
           if (allowedToolNames && !allowedToolNames.has(name)) throw new AgentServiceError('This tool is not available for the current task.', 'tool-not-allowed');
-          return this.wikiTools.execute(name, args);
+          return this.wikiTools.execute(name, args, wikiReads);
         },
       });
       if (signal?.aborted) throw new AgentServiceError('The chat request was stopped.', 'aborted');
