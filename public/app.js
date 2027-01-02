@@ -3275,7 +3275,9 @@ function handleToolStatus(event) {
   }
   if (event.subject) action.subject = stripEmoji(event.subject);
   if (action.name === 'apply_wiki_changes') {
-    if (event.files?.length) action.subject = event.files.join(', ');
+    if (event.status === 'completed' || event.files?.length) {
+      action.subject = (event.files || []).filter(file => file !== 'log.md').join(', ');
+    }
     if (started) aiTarget.activity.querySelector('details').open = true;
   }
   action.finished = !started;
@@ -3294,8 +3296,9 @@ function handleToolStatus(event) {
   action.el.textContent = (event.status === 'failed' ? running + subject + ' failed' : (started ? running : completed) + subject) + (event.status === 'failed' && event.detail ? ': ' + stripEmoji(event.detail) : '');
   action.el.classList.toggle('is-failed', event.status === 'failed');
   if (action.name === 'apply_wiki_changes') {
-    if (!action.subject && event.status === 'completed') {
-      action.el.textContent = 'Edit complete. Restart the PulsarWiki server to show filenames on future edits.';
+    if (event.status === 'completed') {
+      if (!action.subject) action.el.textContent = 'Wiki changes saved.';
+      if (event.files?.includes('log.md')) action.el.textContent += ' (automatically logged in log.md)';
     }
     const list = aiTarget.activityOutput;
     list.scrollTop = list.scrollHeight;

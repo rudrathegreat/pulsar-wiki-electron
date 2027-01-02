@@ -268,15 +268,6 @@ function safeBase(name) {
   return path.basename(name).replace(/\.\./g, '');
 }
 
-function indexWithProjectHandover(content, date) {
-  let next = String(content || '').replace(/\*Last updated:\s*[^*]+\*/i, `*Last updated: ${date}*`);
-  if (next.includes('[[project-handover]]')) return next;
-  const section = '## Project Continuity\n- [[project-handover]]: A reviewed guide to project context, evidence, methods, decisions, open questions, and next steps.\n\n';
-  const footer = next.lastIndexOf('\n---\n');
-  if (footer >= 0) return `${next.slice(0, footer + 1)}\n${section}${next.slice(footer + 1)}`;
-  return `${next.replace(/\s*$/, '\n\n')}${section}`;
-}
-
 function parseWikiLinks(content) {
   const links = [];
   const expression = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
@@ -760,11 +751,11 @@ app.post('/api/handover/publish', requireLocalMutation, (req, res) => {
     if (missing.length) return res.status(400).json({ error: `The reviewed draft is missing required page structure: ${missing.join(', ')}` });
 
     const date = new Date().toISOString().slice(0, 10);
-    const indexPath = path.join(currentWorkspace().wikiDir, 'index.md');
-    const index = indexWithProjectHandover(fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '# LLM Wiki Index\n', date);
+    const index = currentWorkspace().wikiTools.indexAddition('project-handover',
+      'A reviewed guide to project context, evidence, methods, decisions, open questions, and next steps.', date, '## Project Continuity');
     const result = currentWorkspace().wikiTools.applyWikiChanges({
-      changes: [{ name: 'project-handover', content: `${content}\n` }, { name: 'index', content: index }],
-      logSummary: 'Published the researcher-reviewed Project Handover guide and updated the wiki index.',
+      changes: [{ name: 'project-handover', content: `${content}\n` }, ...index],
+      logSummary: 'Published the researcher-reviewed Project Handover guide.',
     });
     return res.json({ ...result, page: 'project-handover' });
   } catch (error) {

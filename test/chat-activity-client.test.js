@@ -49,16 +49,16 @@ test('wiki writes reveal filenames and retain them on completion or failure', ()
   context.handleToolStatus({ name, status: 'started', files });
   assert.equal(details.open, true);
   assert.equal(activityOutput.scrollTop, 320);
-  assert.equal(items[0].textContent, 'Editing timing-noise.md, index.md, log.md');
+  assert.equal(items[0].textContent, 'Editing timing-noise.md, index.md');
   context.handleToolStatus({ name, status: 'completed', files });
-  assert.equal(items[0].textContent, 'Edited timing-noise.md, index.md, log.md');
+  assert.equal(items[0].textContent, 'Edited timing-noise.md, index.md (automatically logged in log.md)');
   context.handleToolStatus({ name, status: 'started', files });
   context.handleToolStatus({ name, status: 'failed', detail: 'Invalid sources' });
   assert.equal(items.length, 2);
-  assert.equal(items[1].textContent, 'Editing timing-noise.md, index.md, log.md failed: Invalid sources');
+  assert.equal(items[1].textContent, 'Editing timing-noise.md, index.md failed: Invalid sources');
   context.handleToolStatus({ name, status: 'started' });
   context.handleToolStatus({ name, status: 'completed' });
-  assert.match(items[2].textContent, /Restart the PulsarWiki server/);
+  assert.equal(items[2].textContent, 'Wiki changes saved.');
 });
 
 test('a real wiki save sends filenames through chat to the activity row', async t => {
@@ -97,7 +97,7 @@ test('a real wiki save sends filenames through chat to the activity row', async 
     },
   });
   assert.deepEqual(fs.readdirSync(wikiDir).sort(), ['index.md', 'log.md', 'timing.md']);
-  assert.deepEqual(labels, ['Editing timing.md, index.md, log.md', 'Edited timing.md, index.md, log.md']);
+  assert.deepEqual(labels, ['Editing timing.md, index.md', 'Edited timing.md, index.md (automatically logged in log.md)']);
 });
 
 test('chat errors preserve partial output and manual stops replace typing dots with a neutral notice', () => {

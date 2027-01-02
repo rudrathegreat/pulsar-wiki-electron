@@ -6,6 +6,8 @@ For PulsarWiki v0.2.0 on Windows with the AI provider dropdown, see the [desktop
 
 Choose ChatGPT, Google Gemini or Anthropic Claude from the **AI provider** dropdown in [Settings](../public/index.html). The [settings panel](../public/app.js) shows the selected provider’s controls across workspaces. See the [provider setup guide](../README.md#choose-an-ai-provider) for key storage and data sharing.
 
+The [wiki tools](../agent/wiki-tools.js) save routine edits without rewriting the index. New pages need an index link. [Chat activity](../public/app.js) lists the automatic log update after a successful save.
+
 When you add a reading note to a long page, the [reading service](../agent/reading-service.js) gives the AI the first and last 12,000 characters as context. It inserts the note into the latest complete page and checks the full operation log to avoid duplicate notes.
 
 File navigation: source citations and source lists open saved files in the reading workspace; wiki page references in pages and chat link to their pages and share the same link styling, including pulsar names containing plus signs and standalone references formatted as inline code.
@@ -216,4 +218,4 @@ Type `[[` or choose [**Wiki link**](../editor/wiki-editor.js) from the `/link` r
 
 [Autosave](../public/app.js) runs silently. If a save fails, click the error message to retry.
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-02. The update explains how the reading service handles notes on long pages.
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-02. The update explains when wiki edits change the index and how chat reports automatic logging.

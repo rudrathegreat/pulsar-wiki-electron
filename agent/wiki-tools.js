@@ -55,7 +55,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: 'apply_wiki_changes',
-    description: 'Atomically apply wiki Markdown changes. Use the clickable source links supplied by list_sources or read_source in citations and Sources lists. For normal page changes, include an updated index page. The operation appends wiki/log.md automatically.',
+    description: 'Atomically apply wiki Markdown changes. Use the clickable source links supplied by list_sources or read_source in citations and Sources lists. Omit index for routine edits. For new pages, include their links in the complete index, preserving existing sections and entries. Never target log or log.md. Supply a single-line logSummary for the automatic log entry.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -121,6 +121,32 @@ function excerpt(content, offset, maxChars) {
     hasMore: start + length < content.length,
     totalChars: content.length,
   };
+}
+
+function indexTargets(content) {
+  return new Set(Array.from(content.matchAll(/\[\[([a-z0-9+-]+)(?:\|[^\]\r\n]*)?\]\]/g), match => match[1]));
+}
+
+// A mixed batch may insert entries, but reorganising the index is a separate edit.
+function preservesIndexOrder(previous, next) {
+  const outline = content => Array.from(
+    content.matchAll(/^#{2,6}[ \t]+[^\r\n]+|\[\[([a-z0-9+-]+)(?:\|[^\]\r\n]*)?\]\]/gm),
+    match => match[1] || match[0].trimEnd()
+  );
+  const existing = outline(previous);
+  let position = 0;
+  for (const item of outline(next)) {
+    if (item === existing[position]) position++;
+  }
+  return position === existing.length;
+}
+
+function insertBeforeDeclaration(content, entry) {
+  const newline = content.includes('\r\n') ? '\r\n' : '\n';
+  const footer = content.search(/^\*\*AI declaration\*\*:/im);
+  const body = footer < 0 ? content : content.slice(0, footer);
+  return body + (body && !body.endsWith('\n') ? newline : '') + entry.replace(/\r?\n/g, newline) + newline
+    + (footer < 0 ? '' : newline + content.slice(footer));
 }
 
 class WikiTools {
@@ -291,6 +317,25 @@ class WikiTools {
     return sourceLinker(this.listSources().map(source => source.name));
   }
 
+  indexAddition(name, description, date, section = '') {
+    const current = this.readFullWikiPage('index').content || '# Wiki index\n';
+    if (indexTargets(current).has(name)) return [];
+    const entry = '- [[' + name + ']]: ' + description;
+    const newline = current.includes('\r\n') ? '\r\n' : '\n';
+    const lines = current.split(newline);
+    const heading = lines.indexOf(section || '## Research pages');
+    let content;
+    if (heading >= 0) {
+      lines.splice(heading + 1, 0, entry);
+      content = lines.join(newline);
+    } else {
+      content = insertBeforeDeclaration(current, section ? '\n' + section + '\n' + entry : entry);
+    }
+    content = content.replace(/^\*Last updated:[^*\r\n]+\*/im, '*Last updated: ' + date + '*')
+      .replace(/^\*\*Last updated\*\*:[^\r\n]*/im, '**Last updated**: ' + date);
+    return [{ name: 'index', content }];
+  }
+
   applyWikiChanges({ changes, logSummary } = {}, { checkSources = false, reads } = {}) {
     if (!Array.isArray(changes) || !changes.length || changes.length > 20) throw new WikiToolError('Provide between one and twenty wiki changes.', 'invalid-changes');
     if (typeof logSummary !== 'string' || !logSummary.trim() || logSummary.length > 1000) {
@@ -312,10 +357,6 @@ class WikiTools {
       if (content.length > 1024 * 1024) throw new WikiToolError('Page too large after linking sources.', 'invalid-content');
       return { name, content, filePath: this.wikiPath(name) };
     });
-    if (prepared.some(change => change.name !== 'index') && !names.has('index')) {
-      throw new WikiToolError('Include the corresponding index.md update with page changes.', 'index-update-required');
-    }
-
     const logPath = this.wikiPath('log');
     const originals = new Map([...prepared.map(change => change.filePath), logPath].map(filePath => [
       filePath, this.fs.existsSync(filePath) ? this.fs.readFileSync(filePath) : null,
@@ -340,15 +381,28 @@ class WikiTools {
         }
       }
     }
+    const created = prepared.filter(change => change.name !== 'index' && originals.get(change.filePath) === null);
+    const index = prepared.find(change => change.name === 'index');
+    if (created.length || (reads && index && prepared.length > 1)) {
+      const previous = index ? originals.get(index.filePath)?.toString('utf8') || '' : this.readFullWikiPage('index').content;
+      const targets = indexTargets(index?.content ?? previous);
+      if (created.some(change => !targets.has(change.name))) {
+        throw new WikiToolError('Include an index entry for each new page, preserving existing sections and links.', 'index-update-required');
+      }
+      if (reads && index && !preservesIndexOrder(previous, index.content)) {
+        throw new WikiToolError('Preserve the order of index sections and links when saving pages. Omit index for routine edits.', 'invalid-index');
+      }
+    }
     try {
       for (const change of prepared) {
         const temporary = `${change.filePath}.${process.pid}.${Date.now()}.tmp`;
         this.fs.writeFileSync(temporary, change.content, 'utf8');
         this.fs.renameSync(temporary, change.filePath);
       }
-      const logPrefix = this.fs.existsSync(logPath) ? this.fs.readFileSync(logPath, 'utf8').replace(/\s*$/, '\n') : '# Wiki log\n';
+      const logPrefix = originals.get(logPath)?.toString('utf8') || '# Wiki log\n';
       const date = new Date().toISOString().slice(0, 10);
-      this.fs.writeFileSync(logPath, `${logPrefix}- ${date}: ${linkSources(logSummary.trim())}\n`, 'utf8');
+      const summary = linkSources(logSummary.trim().replace(/[\r\n\u2028\u2029]+/g, ' '));
+      this.fs.writeFileSync(logPath, insertBeforeDeclaration(logPrefix, '- ' + date + ': ' + summary), 'utf8');
     } catch (error) {
       for (const [filePath, original] of originals) {
         try {

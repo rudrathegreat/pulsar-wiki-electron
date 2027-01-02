@@ -136,7 +136,7 @@ test('PDF source extraction loads standard fonts without warnings and preserves 
   assert.equal((await tools.readSource({ name: 'standard-font.pdf' })).content, extracted.content);
 });
 
-test('wiki writes require an index update, preserve raw, append log, and roll back a failed batch', t => {
+test('new pages require an index entry and prohibited targets reject the entire batch', t => {
   const { wiki, raw, tools } = fixture(t);
   assert.throws(
     () => tools.applyWikiChanges({ changes: [{ name: 'new-page', content: '# New' }], logSummary: 'new page' }),
@@ -161,6 +161,47 @@ test('wiki writes require an index update, preserve raw, append log, and roll ba
     error => error instanceof WikiToolError && error.code === 'invalid-page-name'
   );
   assert.equal(fs.existsSync(path.join(raw, 'raw-write.md')), false);
+});
+
+test('routine edits skip the index and append one entry before the log declaration', async t => {
+  const { tools, wiki } = fixture(t);
+  const index = '# Index\r\n' + 'Long index\r\n'.repeat(10000) + '## Timing\r\n- [[timing|Timing]]\r\n';
+  const footer = '**AI declaration**: Existing attribution. Existing work.\r\n';
+  fs.writeFileSync(path.join(wiki, 'index.md'), index);
+  fs.writeFileSync(path.join(wiki, 'log.md'), '# History\r\n- Earlier\r\n\r\n' + footer);
+  assert.deepEqual(tools.indexAddition('timing', 'New title', '2027-01-02'), []);
+  const result = await tools.execute('apply_wiki_changes', {
+    changes: [{ name: 'timing', content: '# Revised' }], logSummary: 'One\r\n- two',
+  });
+  assert.deepEqual(result.changedPages, ['timing']);
+  assert.equal(result.logUpdated, true);
+  assert.equal(tools.readFullWikiPage('index').content, index);
+  const log = tools.readFullWikiPage('log').content;
+  assert.match(log, /^# History\r\n- Earlier\r\n\r\n- \d{4}-\d{2}-\d{2}: One - two\r\n\r\n/);
+  assert.ok(log.endsWith(footer));
+  for (const name of ['log', 'log.md', 'wiki/log.md']) {
+    await assert.rejects(tools.execute('apply_wiki_changes', {
+      changes: [{ name: 'timing', content: 'bad' }, { name, content: 'bad' }], logSummary: 'bad',
+    }), { code: 'invalid-page-name' });
+  }
+  assert.equal(tools.readFullWikiPage('log').content, log);
+  assert.equal(tools.readFullWikiPage('timing').content, '# Revised');
+});
+
+test('new entries preserve existing index sections, aliased links and footer', async t => {
+  const { tools, wiki } = fixture(t);
+  const current = '# Index\n## Research pages\n- [[timing|Timing]]\n## Related pages\n- [[log]]\n\n**AI declaration**: Prior. Work.\n';
+  fs.writeFileSync(path.join(wiki, 'index.md'), current);
+  const save = content => tools.execute('apply_wiki_changes', {
+    changes: [{ name: 'noise', content: '# Noise' }, { name: 'index', content }], logSummary: 'Added noise',
+  });
+  await assert.rejects(save(current), { code: 'index-update-required' });
+  await assert.rejects(save('[[noise]]'), { code: 'invalid-index' });
+  await assert.rejects(save(current.replace('## Research pages', '[[noise]]')), { code: 'invalid-index' });
+  assert.equal(tools.readFullWikiPage('noise').exists, false);
+  const [addition] = tools.indexAddition('noise', 'Noise.', '2027-01-02');
+  await save(addition.content);
+  assert.equal(tools.readFullWikiPage('index').content, current.replace('- [[timing', '- [[noise]]: Noise.\n- [[timing'));
 });
 
 test('full reads preserve growing pages while AI reads remain paginated', async t => {

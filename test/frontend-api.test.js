@@ -332,7 +332,7 @@ test('project handover is a selection-based, review-gated wiki workflow', () => 
   assert.match(serverSource, /app\.post\('\/api\/handover\/generate', requireLocalMutation/);
   assert.match(serverSource, /handoverService\.generate\(req\.body \|\| \{\}\)/);
   assert.match(serverSource, /req\.body\?\.reviewed !== true/);
-  assert.match(serverSource, /wikiTools\.applyWikiChanges\([\s\S]*name: 'project-handover'[\s\S]*name: 'index'/);
+  assert.match(serverSource, /wikiTools\.indexAddition\('project-handover'[\s\S]*wikiTools\.applyWikiChanges\([\s\S]*name: 'project-handover'[\s\S]*\.\.\.index/);
 });
 
 test('paper search requests one JSON result set', async () => {

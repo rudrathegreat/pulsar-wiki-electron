@@ -677,4 +677,6 @@ All major updates to the wiki are recorded here.
 
 | 2027-01-02 | Phase 1.2 | Separated [full wiki reads and AI excerpts](../agent/wiki-tools.js), guarded against incomplete replacements and tested [reading notes on large pages](../test/reading.test.js). |
 
-**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-02. The update records the changes to wiki reads and the large-page tests.
+| 2027-01-02 | Phase 1.3 | Updated [wiki writes](../agent/wiki-tools.js) to preserve the index during routine edits, aligned [agent instructions](../GEMINI.md) with automatic logging and corrected [chat activity](../public/app.js). |
+
+**AI declaration**: This wiki page was updated using GPT-6 from OpenAI through Codex on 2027-01-02. The update records the changes to index handling, operation logging and chat activity.

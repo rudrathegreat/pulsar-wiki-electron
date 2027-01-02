@@ -147,7 +147,7 @@ test('agent uses only ChatGPT OAuth configuration, streams, and keeps the instru
       definitions() { return [{ name: 'search_wiki', inputSchema: { type: 'object' } }]; },
       async execute(name, args) { return { name, args, ok: true }; },
     },
-    instructions: 'snapshot A',
+    instructions: 'snapshot A\n- Update wiki/index.md and append wiki/log.md after changes.',
     providerFactory: connection => ({
       async runTurn(input) {
         adapterCalls.push({ connection, input });
@@ -185,12 +185,14 @@ test('agent uses only ChatGPT OAuth configuration, streams, and keeps the instru
     { name: 'search_wiki', status: 'completed' },
     { name: 'read_wiki_page', status: 'started', subject: 'pulsar-timing' },
     { name: 'read_wiki_page', status: 'completed', subject: 'pulsar-timing' },
-    { name: 'apply_wiki_changes', status: 'started', files: ['psr-j1234+5678.md', 'index.md', 'log.md'] },
+    { name: 'apply_wiki_changes', status: 'started', files: ['psr-j1234+5678.md', 'index.md'] },
     { name: 'apply_wiki_changes', status: 'completed', files: ['psr-j1234+5678.md', 'index.md', 'log.md'] },
   ]);
   assert.deepEqual(adapterCalls[0].connection, { accessToken: 'oauth-access', model: 'subscription-model' });
   assert.equal(adapterCalls[0].input.model, 'subscription-model');
-  assert.match(adapterCalls[0].input.instructions, /^snapshot A\n\n## Local wiki tool protocol/);
+  assert.match(adapterCalls[0].input.instructions, /^snapshot A\s+## Local wiki tool protocol/);
+  assert.doesNotMatch(adapterCalls[0].input.instructions, /append wiki\/log/);
+  assert.match(adapterCalls[0].input.instructions, /Omit index for routine edits/);
   assert.match(adapterCalls[0].input.instructions, /link each reference to an existing wiki page using \[\[page-name\]\]/);
   assert.match(adapterCalls[1].input.instructions, /Do not wrap wiki links in code formatting/);
   assert.deepEqual(adapterCalls[1].input.messages.map(message => message.text), [

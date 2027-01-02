@@ -26,7 +26,7 @@ When the user adds a new source to `raw/` and asks you to ingest it:
 4. Create or update concept pages for each major idea or entity
 5. Add wiki-links ([[page-name]]) to connect related pages
 6. Update `wiki/index.md` with new pages and one-line descriptions
-7. Append an entry to `wiki/log.md` with the date, source name, and what changed
+7. Supply the source name and changes in logSummary. The application dates and appends the entry automatically.
 
 A single source may touch 10-15 wiki pages. That is normal.
 
@@ -44,7 +44,7 @@ When the researcher selects **Add to wiki**, treat Add as authorisation to gener
 2. Write a concise note with a descriptive heading, preserving the source's meaning, qualifications, equations, and units. Do not imply the whole paper was read.
 3. Cite the supplied passage references and link source filenames as described in File links and citations. Distinguish evidence from researcher interpretation and AI explanation; mark unsupported interpretations as needing verification.
 4. Preserve all existing notes and citations. The application inserts the generated note into the latest page instead of replacing that page with model output.
-5. Create a missing paper notes page when Add is selected. Update its sources, date, wiki index, and append-only log with the saved note.
+5. Create a missing paper notes page when Add is selected. The application updates sources and date, adds any missing index entry and logs the saved note automatically.
 6. Append short, topic-focused sections with descriptive headings, the exact highlighted text in Markdown blockquotes, and readable filename/page links. Place the concise explanation below the quoted selections. Keep hashes and internal IDs private. Record AI use in the page's final declaration. Preserve scientific uncertainty using natural interpretation or open-question wording.
 7. Show progress and a completion link in the helper. Do not open a Markdown editor, diff, or publication-review step for this action.
 
@@ -116,7 +116,8 @@ When the user asks you to lint or audit the wiki:
 ## Rules
 
 - Never modify anything in the `raw/` folder
-- Always update `wiki/index.md` and `wiki/log.md` after changes
+- In apply_wiki_changes, omit the index for routine edits. Add missing links for new pages under the appropriate headings, preserving existing entries and order. Never target the log. Supply a one-line logSummary for automatic logging.
+- For project maintenance outside the application, keep the index current and append the operation to the log before its final declaration.
 - Keep page names lowercase with hyphens (e.g. `machine-learning.md`)
 - Write in clear, plain language
 - When uncertain about how to categorize something, ask the user

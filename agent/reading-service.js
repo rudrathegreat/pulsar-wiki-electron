@@ -12,7 +12,7 @@ const TASK_ACTIONS = new Set(['explain', 'equation', 'methodology', 'assumptions
 const WIKI_NOTE_INSTRUCTIONS = `AUTOMATIC WIKI NOTE:
 The researcher selected Add to wiki and authorised saving this note without a Markdown review or further confirmation.
 1. Write a concise, useful reading note using only the selected passages and explicitly included comments, images and AI interpretations. Use the supplied destination page as context to avoid unnecessary repetition.
-2. Return only the note to insert, beginning with a descriptive ### heading. The application inserts the exact highlighted text as Markdown blockquotes with readable source links immediately after this heading; do not repeat those quotations in your response. Follow the heading with your concise explanation. Do not return a complete page, metadata, a diff, code fences, a review checklist or a request for approval. The application inserts your note and updates page metadata, index and log automatically.
+2. Return only the note to insert, beginning with a descriptive ### heading. The application inserts the exact highlighted text as Markdown blockquotes with readable source links immediately after this heading; do not repeat those quotations in your response. Follow the heading with your concise explanation. Do not return a complete page, metadata, a diff, code fences, a review checklist or a request for approval. The application inserts your note and updates page metadata, adds any missing index entry and logs the operation automatically.
 3. Preserve the paper's meaning, qualifications, uncertainty, equations and units. Do not infer results or claim to summarise the entire paper.
 4. Cite every selected passage using its exact supplied [H:id] reference and (source: filename) citation. Include each selected passage in the note. Never invent quotes, references, page numbers, facts or wiki links.
 5. Separate findings from interpretation using natural wording such as Interpretation or Open question. Mark unsupported interpretations Needs verification. External abstracts are unverified candidates; explanations are not independent evidence. Do not add declarations about AI use, model names, hashes, operation IDs or technical provenance.
@@ -645,11 +645,8 @@ class ReadingService {
     content = content.replace(/\*\*Sources\*\*:([^\n]*)/, (_match, current) => `**Sources**:${current}${sources.filter(source => !current.includes('](' + sourceHref(source) + ')') && !current.split(',').map(s => s.trim()).includes(source)).map(source => `, ${source}`).join('')}`)
       .replace(/\*\*Last updated\*\*:[^\n]*/, `**Last updated**: ${date}`);
     if (content.length > 1000000) throw new ReadingError('The resulting wiki page is too large to save safely.');
-    const currentIndex = this.wikiTools.readFullWikiPage('index');
-    let index = currentIndex.content || '# Wiki index\n';
-    if (!index.includes(`[[${task.targetPage}]]`)) index += `\n- [[${task.targetPage}]]: Reading notes from ${sources.map(plain).join(', ')}.\n`;
-    index = index.replace(/\*Last updated:[^*]+\*/, `*Last updated: ${date}*`);
-    this.wikiTools.applyWikiChanges({ changes: [{ name: task.targetPage, content }, { name: 'index', content: index }], logSummary: `Automatically added reading note to ${task.targetPage}; operation: ${operationId}; sources: ${sources.join(', ')}.` });
+    const index = this.wikiTools.indexAddition(task.targetPage, 'Reading notes from ' + sources.map(plain).join(', ') + '.', date);
+    this.wikiTools.applyWikiChanges({ changes: [{ name: task.targetPage, content }, ...index], logSummary: `Automatically added reading note to ${task.targetPage}; operation: ${operationId}; sources: ${sources.join(', ')}.` });
     return { page: task.targetPage, contentHash: hash(fs.readFileSync(this.wikiTools.wikiPath(task.targetPage))) };
   }
 
@@ -731,11 +728,8 @@ class ReadingService {
     const sourced = linked.replace(/\*\*Sources\*\*:([^\n]*)/, (_match, existingSources) => `**Sources**:${existingSources}${artifact.snapshot.documents.filter(d => !existingSources.includes(d.aliases[0])).map(d => `, ${d.aliases[0]}`).join('')}`);
     const finalContent = sourced.replace(/\*\*Last updated\*\*:[^\n]*/, `**Last updated**: ${date}`) + this.provenance(artifact.snapshot);
     if (/<\/?[a-z][^>]*>/i.test(finalContent) || /\]\(\s*(?:javascript|data|vbscript):/i.test(finalContent)) throw new ReadingError('Use plain Markdown without raw HTML or executable links in published artifacts.', 'unsafe-markdown');
-    let index = this.wikiTools.readFullWikiPage('index');
-    index = index.content || '# Wiki index\n';
-    if (!index.includes(`[[${name}]]`)) index += `\n- [[${name}]]: ${plain(artifact.title)} - researcher-reviewed ${artifact.type}.\n`;
-    index = index.replace(/\*Last updated:[^*]+\*/, `*Last updated: ${date}*`);
-    const result = this.wikiTools.applyWikiChanges({ changes: [{ name, content: finalContent }, { name: 'index', content: index }], logSummary: `Published reviewed active-reading ${artifact.type} ${name}; sources: ${artifact.snapshot.documents.map(d => d.aliases[0]).join(', ')}.` });
+    const index = this.wikiTools.indexAddition(name, plain(artifact.title) + ' - researcher-reviewed ' + artifact.type + '.', date);
+    const result = this.wikiTools.applyWikiChanges({ changes: [{ name, content: finalContent }, ...index], logSummary: `Published reviewed active-reading ${artifact.type} ${name}; sources: ${artifact.snapshot.documents.map(d => d.aliases[0]).join(', ')}.` });
     // The wiki transaction is authoritative; a secondary local-store failure must not encourage duplicate publication.
     let historySaved = true;
     try { this.store.update('artifacts', id, artifact.revision, { publications: [...artifact.publications, { page: name, date: this.now(), contentHash: hash(fs.readFileSync(this.wikiTools.wikiPath(name))), snapshot: artifact.snapshot }] }); } catch { historySaved = false; }

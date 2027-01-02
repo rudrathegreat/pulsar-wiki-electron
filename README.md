@@ -125,11 +125,11 @@ The model can only ask the server to list, search, and read bounded wiki or sour
 
 All agent writes use one validated local operation:
 
-- only Markdown under `wiki/` may be changed;
-- `raw/` is immutable;
-- normal page changes require an accompanying `wiki/index.md` update;
-- `wiki/log.md` is appended automatically; and
-- failed operations roll back their local file changes.
+- Only Markdown under `wiki/` may be changed.
+- `raw/` is immutable.
+- Routine edits leave the [index](wiki/index.md) alone. Add new pages under the appropriate heading and preserve existing sections and entries.
+- The application appends one [log entry](wiki/log.md) per successful batch using the supplied summary. The agent cannot edit the log directly.
+- Failed operations roll back their local file changes.
 
 Paper searches use **sciX (formerly NASA ADS)** as the default results provider, using the NASA ADS token configured in Settings. Controls beneath the search bar offer Default (relevance), Most citations, Most recent, and First author (A–Z) sorting, plus publication status, collection (Astronomy, Physics, General), and minimum citations. Use the year: shortcut beneath the search bar to filter by publication year. Searches initially show only refereed (peer-reviewed) publications with Default sorting. Changing a provider filter or sort control reruns the search; filters apply before the result limit. The Downloaded papers filter hides saved papers from the current results.
 
@@ -215,7 +215,7 @@ Completed reading assistance gives its source highlight the reserved blue colour
 
 Existing automatic AI ingestion on upload/import remains separate from the reader.
 
-**Add to wiki** defaults to the paper's published summary or filename-based notes page, including a missing page labelled **create on Add**. Select **Add** to have the connected agent write and save the note automatically. The helper shows progress and a link to the updated page; there is no Markdown editor, diff, or review/publish step in this flow. The agent receives explicit instructions to write a concise note from the selected passages and explicitly included inputs, preserve meaning and uncertainty, cite the supplied passage references and source filenames, distinguish evidence from interpretation, and avoid unsupported claims. The application inserts the note into the latest page while preserving existing notes and citations, creates a missing page when generation succeeds, and updates sources, date, index and log together. Failed or stopped requests leave the wiki unchanged and can be retried. A connected model is required.
+**Add to wiki** defaults to the paper's published summary or filename-based notes page, including a missing page labelled **create on Add**. Select **Add** to have the connected agent write and save the note automatically. The helper shows progress and a link to the updated page; there is no Markdown editor, diff, or review/publish step in this flow. The agent receives explicit instructions to write a concise note from the selected passages and explicitly included inputs, preserve meaning and uncertainty, cite the supplied passage references and source filenames, distinguish evidence from interpretation, and avoid unsupported claims. The application inserts the note into the latest page while preserving existing notes and citations, creates a missing page when generation succeeds, and updates sources and date, adds a missing index entry if needed and logs the save. Failed or stopped requests leave the wiki unchanged and can be retried. A connected model is required.
 
 Reading notes append short, topic-focused sections with descriptive headings, short paragraphs or bullets, and readable filename/page links to the original selections. Each appended note includes the exact highlighted text as a Markdown blockquote with its source link, followed by a concise explanation. Selections without a transcription are labelled as visual regions. Source hashes and internal IDs stay private. The agent instructions require a two-sentence AI declaration at the bottom of each wiki page the agent creates or edits. The first sentence identifies the tool, provider, model or version if known, and date or period of use. The second describes the work and mentions prior author approval when confirmed. Reviewed artifacts also retain selected excerpts and explicitly included interpretations, with unsupported interpretations marked as needing verification. Technical history stays in private reading records. Visual crops remain private; their source location and any transcription are retained. Other private comments are excluded. Later edits mark dependent drafts as outdated; regeneration is explicit. Revision-qualified passage links preserve original selections even after reattachment or deletion.
 

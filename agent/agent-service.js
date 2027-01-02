@@ -15,7 +15,7 @@ function wikiWriteFiles(args, result) {
     if (validPageName(name) && name !== 'log') files.add(name + '.md');
   }
   // The wiki tool appends the log automatically on successful writes.
-  if (result?.logUpdated ?? files.size > 0) files.add('log.md');
+  if (result?.logUpdated === true) files.add('log.md');
   return [...files];
 }
 
@@ -40,13 +40,26 @@ function safeRunError(error, signal) {
   return new AgentServiceError('PulsarWiki could not complete this chat request.', 'agent-error');
 }
 
+// Old workspaces and saved threads retain earlier versions of the built-in rules.
+// Remove those directives at inference time without rewriting the user's files or history.
+function currentToolInstructions(snapshot) {
+  return snapshot
+    .replace('- Always update `wiki/index.md` and `wiki/log.md` after changes', '')
+    .replace('- Update wiki/index.md and append wiki/log.md after changes.', '')
+    .replace('7. Append an entry to `wiki/log.md` with the date, source name, and what changed', '7. Summarise the source and changes in logSummary.')
+    .replace(/^- For project maintenance outside the application, keep the index current and append the operation to the log before its final declaration\.$/gm, '')
+    .replace('and update index and log.', 'and index the new pages.')
+    .replace('wiki index, and append-only log with the saved note.', 'and missing index entry. Logging is automatic.')
+    .replace('date, index and append-only log together.', 'date and missing index entry. Logging is automatic.');
+}
+
 const LOCAL_TOOL_GUIDANCE = `
 
 ## Local wiki tool protocol
 
 In every reply, wiki edit, Sources list and log entry, make every saved source citation a clickable Markdown link. Copy the link field returned by list_sources or read_source, for example [2612.24397.pdf](/#file/2612.24397.pdf). Keep more specific supplied page or passage links. Never cite files as plain filenames, inline code or relative paths. Verify files before citing them and identify missing sources without inventing links.
 
-Use the exact JSON fields in each tool schema. In particular, use \`name\` for \`read_wiki_page\` and \`query\` for \`search_wiki\`. Page names are lowercase and hyphenated, without a directory path. A \`read_wiki_page\` result with \`exists: false\` is an expected absence check, not a reason to stop. To create or edit a normal wiki page, use \`apply_wiki_changes\` with the page and the updated \`index\`; it appends the log automatically. Never claim that a page was created unless that tool returned successfully.
+Use the exact JSON fields in each tool schema. In particular, use \`name\` for \`read_wiki_page\` and \`query\` for \`search_wiki\`. Page names are lowercase and hyphenated, without a directory path. A \`read_wiki_page\` result with \`exists: false\` is an expected absence check, not a reason to stop. These tool rules override older workspace instructions about the index and log. Use \`apply_wiki_changes\` for wiki edits. Omit index for routine edits. Include the complete index only to add missing links for new pages or make an intentional index change. Preserve existing sections, ordering and descriptions. Never include log or log.md in changes. Provide a single-line logSummary and the application appends one entry after success. Never claim that a page was created unless that tool returned successfully.
 
 In every chat response, link each reference to an existing wiki page using [[page-name]] or [[page-name|descriptive title]], including citations and pages created or changed. For example, write [[pulsar-timing|Pulsar timing]], not \`pulsar-timing\`, \`wiki/pulsar-timing.md\`, or a plain page name. Do not wrap wiki links in code formatting. Use actual page names verified through the wiki tools; do not invent links to missing pages. Ordinary technical terms and code that are not page references may remain unlinked.`;
 
@@ -106,7 +119,7 @@ class AgentService {
 
     const thread = this.threadStore.get(threadId);
     const userText = text.trim();
-    const instructions = `${thread.instructionSnapshot || this.instructions}${LOCAL_TOOL_GUIDANCE}`;
+    const instructions = `${currentToolInstructions(thread.instructionSnapshot || this.instructions)}${LOCAL_TOOL_GUIDANCE}`;
     const toolEvents = [];
     let connection = null;
     try {
